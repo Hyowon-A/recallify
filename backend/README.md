@@ -53,7 +53,7 @@ flowchart LR
 
 ## Requirements
 
-- Java 17
+- Java 25
 - PostgreSQL database
 - Gemini API key
 - SMTP account for password reset email
@@ -145,49 +145,49 @@ Allowed CORS origins:
 
 ### User
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/user/register` | Create user and return tokens |
-| `POST` | `/api/user/login` | Authenticate and return tokens |
-| `PUT` | `/api/user/edit` | Update profile and return new tokens |
-| `POST` | `/api/user/sendResetCode` | Email password reset code |
-| `POST` | `/api/user/verifyResetCode` | Validate reset code |
-| `PUT` | `/api/user/resetPassword` | Set a new password |
-| `POST` | `/api/user/refresh` | Exchange refresh token for access token |
-| `POST` | `/api/user/logout` | Invalidate refresh token |
+| Method | Route                       | Description                             |
+| ------ | --------------------------- | --------------------------------------- |
+| `POST` | `/api/user/register`        | Create user and return tokens           |
+| `POST` | `/api/user/login`           | Authenticate and return tokens          |
+| `PUT`  | `/api/user/edit`            | Update profile and return new tokens    |
+| `POST` | `/api/user/sendResetCode`   | Email password reset code               |
+| `POST` | `/api/user/verifyResetCode` | Validate reset code                     |
+| `PUT`  | `/api/user/resetPassword`   | Set a new password                      |
+| `POST` | `/api/user/refresh`         | Exchange refresh token for access token |
+| `POST` | `/api/user/logout`          | Invalidate refresh token                |
 
 ### Folders
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/folder/create` | Create a folder |
-| `GET` | `/api/folder/my` | List the current user's folders |
-| `POST` | `/api/folder/edit` | Rename or change visibility |
-| `DELETE` | `/api/folder/delete/{folderId}` | Delete a folder |
-| `POST` | `/api/folder/moveSet` | Move a set into a folder |
-| `GET` | `/api/folder/{folderId}/sets` | List sets in a folder |
+| Method   | Route                           | Description                     |
+| -------- | ------------------------------- | ------------------------------- |
+| `POST`   | `/api/folder/create`            | Create a folder                 |
+| `GET`    | `/api/folder/my`                | List the current user's folders |
+| `POST`   | `/api/folder/edit`              | Rename or change visibility     |
+| `DELETE` | `/api/folder/delete/{folderId}` | Delete a folder                 |
+| `POST`   | `/api/folder/moveSet`           | Move a set into a folder        |
+| `GET`    | `/api/folder/{folderId}/sets`   | List sets in a folder           |
 
 ### Sets
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/set/create` | Create a set in an owned folder |
-| `GET` | `/api/set/my` | List the current user's sets |
-| `GET` | `/api/set/public` | List public sets |
-| `GET` | `/api/set/meta/{setId}` | Get set metadata |
-| `POST` | `/api/set/edit` | Update title, visibility, and content |
-| `POST` | `/api/set/copy/{sourceSetId}` | Copy a set into an owned folder |
-| `DELETE` | `/api/set/delete/{setId}` | Delete a set |
+| Method   | Route                         | Description                           |
+| -------- | ----------------------------- | ------------------------------------- |
+| `POST`   | `/api/set/create`             | Create a set in an owned folder       |
+| `GET`    | `/api/set/my`                 | List the current user's sets          |
+| `GET`    | `/api/set/public`             | List public sets                      |
+| `GET`    | `/api/set/meta/{setId}`       | Get set metadata                      |
+| `POST`   | `/api/set/edit`               | Update title, visibility, and content |
+| `POST`   | `/api/set/copy/{sourceSetId}` | Copy a set into an owned folder       |
+| `DELETE` | `/api/set/delete/{setId}`     | Delete a set                          |
 
 `create` and `copy` require `folderId` in the request body.
 
 ### MCQs
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/mcq/generate-from-pdf` | Generate MCQs from an uploaded PDF |
-| `GET` | `/api/mcq/get/{setId}` | Get MCQs for a set |
-| `POST` | `/api/mcq/SRS/update/{mcqId}` | Update MCQ SRS data |
+| Method | Route                         | Description                        |
+| ------ | ----------------------------- | ---------------------------------- |
+| `POST` | `/api/mcq/generate-from-pdf`  | Generate MCQs from an uploaded PDF |
+| `GET`  | `/api/mcq/get/{setId}`        | Get MCQs for a set                 |
+| `POST` | `/api/mcq/SRS/update/{mcqId}` | Update MCQ SRS data                |
 
 `generate-from-pdf` expects multipart form data:
 
@@ -198,11 +198,11 @@ Allowed CORS origins:
 
 ### Flashcards
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/flashcard/generate-from-pdf` | Generate flashcards from an uploaded PDF |
-| `GET` | `/api/flashcard/get/{setId}` | Get flashcards for a set |
-| `POST` | `/api/flashcard/SRS/update/{flashcardId}` | Update flashcard SRS data |
+| Method | Route                                     | Description                              |
+| ------ | ----------------------------------------- | ---------------------------------------- |
+| `POST` | `/api/flashcard/generate-from-pdf`        | Generate flashcards from an uploaded PDF |
+| `GET`  | `/api/flashcard/get/{setId}`              | Get flashcards for a set                 |
+| `POST` | `/api/flashcard/SRS/update/{flashcardId}` | Update flashcard SRS data                |
 
 `generate-from-pdf` expects multipart form data:
 
@@ -213,17 +213,17 @@ Allowed CORS origins:
 
 ### Scores
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/score/store` | Store an MCQ score |
-| `GET` | `/api/score/get/{setId}` | Get score history for a set |
+| Method | Route                    | Description                 |
+| ------ | ------------------------ | --------------------------- |
+| `POST` | `/api/score/store`       | Store an MCQ score          |
+| `GET`  | `/api/score/get/{setId}` | Get score history for a set |
 
 ### Generation Utilities
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `POST` | `/api/upload/pdf` | Extract text from a PDF |
-| `POST` | `/ai/generateMcqs` | Generate MCQs from text |
+| Method | Route                    | Description                   |
+| ------ | ------------------------ | ----------------------------- |
+| `POST` | `/api/upload/pdf`        | Extract text from a PDF       |
+| `POST` | `/ai/generateMcqs`       | Generate MCQs from text       |
 | `POST` | `/ai/generateFlashcards` | Generate flashcards from text |
 
 These routes are authenticated. The frontend uses the PDF generation routes under `/api/mcq` and `/api/flashcard`.
