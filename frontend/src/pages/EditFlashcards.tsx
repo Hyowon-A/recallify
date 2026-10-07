@@ -55,7 +55,7 @@ export default function EditFlashcards() {
 
       await fetchWithAuth(`${API_BASE_URL}/set/edit`, {
         method: "POST",
-        body: JSON.stringify(body),        
+        body: JSON.stringify(body),
       });
       nav(`/sets/${state.meta.id}`);
     } catch {
@@ -115,8 +115,8 @@ export default function EditFlashcards() {
       </div>
 
 
-      <FlashcardsPreview 
-        cards={cards} 
+      <FlashcardsPreview
+        cards={cards}
         onDelete={(idx) => {
           setCards((qs) => {
             const qToDelete = qs[idx];
@@ -130,10 +130,10 @@ export default function EditFlashcards() {
   );
 }
 
-function FlashcardsPreview({ 
+function FlashcardsPreview({
   cards,
   onDelete,
-}: { 
+}: {
   cards: Flashcard[];
   onDelete?: (index: number) => void;
 }) {

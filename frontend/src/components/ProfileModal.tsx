@@ -77,7 +77,7 @@ export default function ProfileModal({
       currentPassword?: string;
       newPassword?: string;
     } = {};
-  
+
     if (name.trim() === "") {
       setNameError("Please enter your name.");
       valid = false;
@@ -113,17 +113,17 @@ export default function ProfileModal({
       body.currentPassword = currentPassword;
       body.newPassword = newPassword;
     }
-    
+
     // X call API if there is no change
     if (Object.keys(body).length === 0) {
       onClose();
       setEditable(false);
       return;
-    }    
-  
+    }
+
     const res = await fetchWithAuth(`${API_BASE_URL}/user/edit`, {
       method: "PUT",
-      body: JSON.stringify(body),        
+      body: JSON.stringify(body),
     });
 
     // Catch email duplicate and wrong password
@@ -141,7 +141,7 @@ export default function ProfileModal({
         alert("Something went wrong. Please try again.");
       }
       return;
-    }    
+    }
 
     if (data?.name) setName(data.name);
     if (data?.email) setEmail(data.email);

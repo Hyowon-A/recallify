@@ -200,7 +200,7 @@ export default function DeckDetails() {
     const res = await fetchWithAuth(`${API_BASE_URL}/set/copy/${setId}`, {
       method: "POST",
     });
-  
+
     if (res.ok) {
       // const newSetId = await res.json();
       alert("Set copied! You can now find it in My Library.");
@@ -220,13 +220,13 @@ export default function DeckDetails() {
           <div className="h-8 w-64 bg-gray-200 rounded animate-pulse" />
           <div className="h-4 w-32 bg-gray-200 rounded animate-pulse mt-2" />
         </div>
-  
+
         {/* Fake score chart skeleton */}
         <div className="rounded-xl bg-white p-6 shadow mb-6">
           <div className="h-5 w-40 bg-gray-200 rounded animate-pulse mb-4" />
           <div className="h-48 bg-gray-100 rounded animate-pulse" />
         </div>
-  
+
         {/* Fake questions skeleton */}
         <QuestionsSkeleton />
       </div>

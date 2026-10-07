@@ -171,15 +171,15 @@ export default function LearnMCQ() {
 
   const gradeButtons = useMemo(() => {
     if (!q || !revealed) return [];
-  
+
     const isCorrect = selected === correctId;
-  
+
     const allButtons = [1, 2, 3, 4].map((grade) => {
       const label = [(t("study.label.again")),(t("study.label.hard")),(t("study.label.good")),(t("study.label.easy"))][grade-1] ?? `Grade ${grade}`;
       const intervalText = estimateNextInterval(grade, q.ef, q.repetitions, q.interval_hours);
       return { grade, label, intervalText };
     });
-  
+
     if (isCorrect) {
       // correct → only Good/Easy
       return allButtons.filter((b) => b.grade >= 3);
@@ -225,7 +225,7 @@ export default function LearnMCQ() {
             score: score,
           }),
         });
-  
+
         if (!res.ok) {
           console.error("Failed to store score:", await res.text());
         }
@@ -257,7 +257,7 @@ export default function LearnMCQ() {
 
   function filterLearnAndDue(questions: Question[]): Question[] {
     return questions.filter(q => q.srsType === "newC" || q.srsType === "learn" || q.srsType === "due");
-  }  
+  }
 
   const base =
     "w-full text-left rounded-2xl border px-5 py-8 md:py-10 transition";

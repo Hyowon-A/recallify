@@ -140,14 +140,14 @@ export default function LearnFlashcard() {
 
   const gradeButtons = useMemo(() => {
     if (!card || !revealed) return [];
-  
+
     return [1, 2, 3, 4].map((grade) => {
       const label = [(t("study.label.again")),(t("study.label.hard")),(t("study.label.good")),(t("study.label.easy"))][grade-1] ?? `Grade ${grade}`;
       const intervalText = estimateNextInterval(grade, card.ef, card.repetitions, card.interval_hours);
       return { grade, label, intervalText };
     });
   }, [card, revealed]);
-  
+
   const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
 
   // keyboard: Space flip; 1 = knew; 2 = unsure; Enter = next if revealed
@@ -187,7 +187,7 @@ export default function LearnFlashcard() {
 
   function filterLearnAndDue(cards: Flashcard[]): Flashcard[] {
     return cards.filter(c => c.srsType === "newC" || c.srsType === "learn" || c.srsType === "due");
-  }  
+  }
 
   async function handleGrade(grade: number) {
     if (!card) return;
