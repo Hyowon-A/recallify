@@ -81,7 +81,6 @@ Backend:
 
 ```bash
 cd backend
-./mvnw test
 ./mvnw clean package
 ```
 
