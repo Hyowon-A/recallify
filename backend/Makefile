@@ -31,4 +31,4 @@ OSV_SCANNER ?= ghcr.io/google/osv-scanner:v2.2.3
 
 scan:
 	$(MVN) --batch-mode --no-transfer-progress org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom -DoutputFormat=json -DincludeTestScope=false
-	docker run --rm -v "$(CURDIR)/target:/scan:ro" $(OSV_SCANNER) scan source -L /scan/bom.json
+	docker run --rm -v "$(CURDIR)/target:/scan:ro" -v "$(CURDIR)/osv-scanner.toml:/osv-scanner.toml:ro" $(OSV_SCANNER) scan source --config /osv-scanner.toml -L /scan/bom.json
