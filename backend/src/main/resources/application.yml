@@ -24,7 +24,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
       naming:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     database-platform: org.hibernate.dialect.PostgreSQLDialect
@@ -57,7 +57,7 @@ management:
 
 logging:
   level:
-    org.springframework.web: DEBUG
+    org.springframework.web: INFO
 
 generation:
   mcq:

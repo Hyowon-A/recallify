@@ -1,0 +1,11 @@
+# Accepted findings. Each entry expires so it gets re-checked.
+
+[[IgnoredVulns]]
+id = "GHSA-j9f9-w8pj-32f8"
+ignoreUntil = 2027-01-07
+reason = "Spring Framework 6.2 SSE fragment rendering; only fixed in 7.0.9 (Spring Boot 4). App does not render SSE fragments."
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg"
+ignoreUntil = 2027-01-07
+reason = "Spring Framework 6.2 XsltView path limitation; only fixed in 7.0.9 (Spring Boot 4). App has no XSLT views."

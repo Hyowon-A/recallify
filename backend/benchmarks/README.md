@@ -7,7 +7,7 @@ Use this before and after optimization so results are comparable.
 From `backend/`:
 
 ```bash
-./run-backend.sh
+docker compose up --build -d
 ```
 
 Run the same environment for both baseline and post-change runs:
