@@ -31,7 +31,8 @@ backend/
       security/    JWT utilities, auth filter, security config
   src/main/resources/
     application.yml
-  run-backend.sh  wrapper for ./mvnw spring-boot:run
+  docker-compose.yml  local API and PostgreSQL
+  Dockerfile  Java 17 build and non-root runtime, used locally and in production
 ```
 
 ## Architecture
@@ -53,7 +54,11 @@ flowchart LR
 
 ## Requirements
 
-- Java 25
+For local development, install Docker with Docker Compose. Compose provides Java and PostgreSQL; Gemini and SMTP credentials are only needed for generation and password reset email.
+
+For running outside Docker:
+
+- Java 17
 - PostgreSQL database
 - Gemini API key
 - SMTP account for password reset email
@@ -77,7 +82,7 @@ SPRING_MAIL_PASSWORD=...
 PORT=8080
 ```
 
-Notes:
+Notes (Compose overrides database settings for local development):
 
 - `server.port` defaults to `8080`.
 - PostgreSQL is configured with `sslmode=require`.
@@ -87,14 +92,21 @@ Notes:
 
 ## Run Locally
 
+From `backend/`, run `make help` to list the Docker and scan commands. `make up` starts local Docker, `make down` stops it while preserving database data, and `make logs` follows backend logs. `make build` builds the image and `make ps` shows container status.
+
 ```bash
-./run-backend.sh
+docker compose up --build -d
 ```
 
-or:
+Compose starts the API and a local PostgreSQL 17 database, waits for database readiness, and creates/updates tables using Hibernate. Database settings point to the local container, overriding any remote `DB_*` values in `.env`. Data persists in the `postgres_data` volume across restarts.
+
+Compose reads optional Gemini, JWT, and SMTP settings from `.env`. The default JWT secret and database credentials are for local development only. Without Gemini/SMTP credentials, generation and password reset email are unavailable.
+
+View logs or stop the stack (preserving database data):
 
 ```bash
-./mvnw spring-boot:run
+docker compose logs -f backend
+docker compose down
 ```
 
 The API listens on:
@@ -103,19 +115,42 @@ The API listens on:
 http://localhost:8080
 ```
 
-## Test And Build
+## Run In Production
+
+Build the image from the Dockerfile and run it on any container host or platform. Supply settings as environment variables from the host or platform. Keep real values out of the repository.
+
+Copy `.env.example` and fill it in. Every variable is required except `PORT`, which defaults to `8080`. `JWT_SECRET_KEY` needs at least 32 random bytes.
 
 ```bash
-./mvnw test
+docker build -t recallify-backend .
+docker run -d --restart unless-stopped --stop-timeout 30 \
+  -p 127.0.0.1:8080:8080 --env-file /secure/path/recallify.env recallify-backend
+```
+
+Production uses an external PostgreSQL database with SSL required. Prepare the schema before starting: Hibernate validates it without creating or changing tables. The app shuts down gracefully within 20 seconds. Put an HTTPS reverse proxy in front of the container, or use the platform's own HTTPS.
+
+## Build
+
+```bash
 ./mvnw clean package
 ```
 
-## Docker
+## GitHub CI
+
+`.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It packages the app with Java 17, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
+
+## Pre-commit
+
+From the repository root, install the local Git hook once per clone:
 
 ```bash
-docker build -t recallify-api .
-docker run --env-file .env -p 8080:8080 recallify-api
+pipx install pre-commit
+pre-commit install
 ```
+
+The pinned hooks check trailing whitespace, final newlines, YAML syntax, merge markers, and staged secrets with Gitleaks. The first run downloads the hook environments (including Go for Gitleaks if needed). Whitespace hooks fix files automatically; review and stage those fixes before committing again.
+
+Run `pre-commit run --all-files` for formatting and syntax checks across tracked files. Gitleaks always scans staged changes, so stage files before checking secrets. Maven tests and Docker builds stay in GitHub CI.
 
 ## Authentication
 
@@ -259,5 +294,5 @@ sequenceDiagram
 
 - `401 Unauthorized`: log in again or refresh the access token with `/api/user/refresh`.
 - CORS failure: confirm the frontend origin is listed in `SecurityConfig`.
-- Database connection failure: confirm `DB_*` values and that the database accepts SSL connections.
+- Database connection failure: check `docker compose logs db`. Outside Compose, confirm `DB_*` values and that the database accepts SSL connections.
 - Empty generation result: confirm `GEMINI_API_KEY`, PDF text extraction, and generation limits in `application.yml`.

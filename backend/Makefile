@@ -1,0 +1,34 @@
+.DEFAULT_GOAL := help
+
+MVN ?= ./mvnw
+COMPOSE ?= docker compose
+
+.PHONY: help build up down logs ps scan
+
+help:
+	@printf '%s\n' \
+	  'Local Docker:      make build | up | down | logs | ps' \
+			  'Dependency scan:   make scan (runtime dependencies via OSV-Scanner; needs Docker)' \
+	  'Overrides:         MVN=... COMPOSE=...'
+
+build:
+	$(COMPOSE) build
+
+up:
+	$(COMPOSE) up --build -d
+
+down:
+	$(COMPOSE) down
+
+logs:
+	$(COMPOSE) logs -f backend
+
+ps:
+	$(COMPOSE) ps
+
+
+OSV_SCANNER ?= ghcr.io/google/osv-scanner:v2.2.3
+
+scan:
+	$(MVN) --batch-mode --no-transfer-progress org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom -DoutputFormat=json -DincludeTestScope=false
+	docker run --rm -v "$(CURDIR)/target:/scan:ro" $(OSV_SCANNER) scan source -L /scan/bom.json
