@@ -119,10 +119,10 @@ public class UserService {
                 "Recallify - Password Reset Code",
                 """
                 Hi %s,
-        
+
                 Your password reset code is: %s
                 It expires in %d minutes.
-        
+
                 If you didn't request this, please ignore this email.
                 """.formatted(user.getName(), code, RESET_CODE_TTL.toMinutes())
         );

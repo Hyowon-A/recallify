@@ -129,40 +129,40 @@ public class GeminiService {
     public String generateFlashcards(String inputText, Long count, String level) throws Exception {
         String prompt = """
                 You are a flashcard generation assistant (CONCISE MODE).
-                
+
                 Create flashcards from this lecture content:
                 %s
-                
+
                 Generate exactly %d flashcards at the %s difficulty level.
-                
+
                 Output (STRICT — JSON array only):
                 [
                   { "front": "prompt/question", "back": "concise, correct answer (≤ 1–2 short sentences)" }
                 ]
-                
+
                 Rules:
                 - Use ONLY the lecture content; do not invent facts.
                 - Produce exactly %d items; no duplicates; each card self-contained.
                 - Mix (approx.): 40%% Definition-Based, 30%% True or False, 30%% Concept→Application.
                 - Length caps: front ≤ 100 chars; back ≤ 160 chars (≤ 25 words). No filler.
                 - Vary cues; prefer high-yield concepts.
-                
+
                 Style per type:
                 1) Definition-Based
                    - front: “What is …?” / “Define …” / “Explain … briefly”
                    - back: single crisp sentence; key terms or formula with symbol meanings.
-                
+
                 2) True or False
                    - front starts with “True or False: …”
                    - back is strictly “True — …” or “False — …” (brief justification).
-                
+
                 3) Concept→Application
                    - front: apply a concept to a simple case (“Which rule applies when …?”, “How do you compute … given …?”)
                    - back: 1–3 key steps or rule summary; short list allowed (use “;”).
-                
+
                 Language:
                 - Use the same language as the input text.
-                
+
                 IMPORTANT:
                 - Output ONLY the JSON array—no headings, notes, or extra text.
                 """.formatted(inputText, count, level, count);
@@ -186,7 +186,7 @@ public class GeminiService {
                     Extract exactly %d distinct, high-level topics from the lecture content.
                     Return a JSON array of plain strings only.
                     No markdown, no extra text.
-                
+
                     Lecture content:
                     %s
                     """.formatted(topicCount, inputText);
@@ -244,13 +244,13 @@ public class GeminiService {
         String levelGuidance = difficultyGuidance(level);
         String prompt = """
                 You are a question generation assistant.
-                
+
                 Generate exactly %d high-quality MCQs at the %s difficulty level from the lecture content below.
                 This is batch %d of %d.
-                
+
                 Focus this batch on topic:
                 %s
-                
+
                 Output MUST be a JSON array only, no markdown.
                 Use this exact shape per item:
                 {
@@ -265,7 +265,7 @@ public class GeminiService {
                   "explanation4": "...",
                   "answer": 1
                 }
-                
+
                 Strict requirements:
                 - Exactly %d items.
                 - Only one correct answer per question.
@@ -283,10 +283,10 @@ public class GeminiService {
                 - Distribute correct answer indices (1,2,3,4) as evenly as possible across this batch.
                 - The difference between most-used and least-used answer index in the batch should be at most 1.
                 - Avoid obvious answer-position patterns (e.g., all 2s, or strict repeating sequence).
-                
+
                 Difficulty guidance for this level:
                 %s
-                
+
                 Lecture content:
                 %s
                 """.formatted(count, level, batchNumber, totalBatches, topic, count, levelGuidance, inputText);
