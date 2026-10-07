@@ -53,9 +53,9 @@ const resources = {
       public: {
         noMcq: "No public MCQ sets yet.",
         noFlash: "No public flashcard sets yet.",
-      }, 
+      },
       create: {
-        setType: {mcq: "Create MCQs", flashcard: "Create Flashcards"}, 
+        setType: {mcq: "Create MCQs", flashcard: "Create Flashcards"},
         uploadText: "Upload notes → AI generates questions.",
         title: "Set Title",
         upload: "Upload",
@@ -72,7 +72,7 @@ const resources = {
       },
       nav: { dashboard: "Dashboard", library: "Public Library" },
       sectionHeader: {
-        setType: {mcq: "MCQ sets", flashcard: "Flashcard sets"}, 
+        setType: {mcq: "MCQ sets", flashcard: "Flashcard sets"},
         add: "+ Add"
       },
       set: {
@@ -154,9 +154,9 @@ const resources = {
       public: {
         noMcq: "아직 공개 객관식 세트가 없습니다.",
         noFlash: "아직 공개 플래시카드 세트가 아직 없습니다",
-      }, 
+      },
       create: {
-        setType: {mcq: "객관식 문제 생성", flashcard: "플래시카드 생성"}, 
+        setType: {mcq: "객관식 문제 생성", flashcard: "플래시카드 생성"},
         uploadText: "노트 업로드 → AI 문제 생성",
         title: "세트 이름",
         upload: "업로드",
@@ -173,7 +173,7 @@ const resources = {
       },
       nav: { dashboard: "대시보드", library: "라이브러리" },
       sectionHeader: {
-        setType: {mcq: "객관식 문제 세트", flashcard: "플래시카드 세트"}, 
+        setType: {mcq: "객관식 문제 세트", flashcard: "플래시카드 세트"},
         add: "+ 추가"
       },
       set: {

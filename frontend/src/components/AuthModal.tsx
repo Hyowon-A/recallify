@@ -71,7 +71,7 @@ export default function AuthModal({
     setPwError("");
     setFormError("");
   }, [mode]);
-  
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
@@ -194,12 +194,12 @@ export default function AuthModal({
   async function handleVerifyCode(e: React.FormEvent) {
     e.preventDefault();
     if (forgotLoading) return;
-  
+
     if (!/^\d{6}$/.test(resetCode)) {
       setForgotError("Enter the 6-digit code.");
       return;
     }
-  
+
     try {
       setForgotLoading(true);
       setForgotError("");
@@ -226,10 +226,10 @@ export default function AuthModal({
   async function handleSaveNewPassword(e: React.FormEvent) {
     e.preventDefault();
     if (forgotLoading) return;
-  
+
     const pw = newPassword.trim();
     const cpw = confirmPassword.trim();
-  
+
     // client validation
     if (!passwordRegex.test(pw)) {
       setNewPwError("Password must be 8+ characters with letters & numbers.");
@@ -239,13 +239,13 @@ export default function AuthModal({
       setConfirmPwError("Passwords do not match.");
       return;
     }
-  
+
     try {
       setForgotLoading(true);
       setNewPwError("");
       setConfirmPwError("");
       setForgotError("");
-  
+
       const res = await fetch(`${API_BASE_URL}/user/resetPassword`, {
         method: "PUT",
         headers: {
@@ -255,12 +255,12 @@ export default function AuthModal({
       });
 
       const data = await res.json().catch(() => ({}));
-  
+
       if (!res.ok) {
         setForgotError(data?.error || "Could not reset password.");
         return;
       }
-  
+
       // success: go back to login view (or close modal)
       setForgotStatus(null);
       setForgotPw(false);

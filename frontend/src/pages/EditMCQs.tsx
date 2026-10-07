@@ -56,7 +56,7 @@ export default function EditMCQs() {
 
       await fetchWithAuth(`${API_BASE_URL}/set/edit`, {
         method: "POST",
-        body: JSON.stringify(body),        
+        body: JSON.stringify(body),
       });
       nav(`/sets/${state.meta.id}`);
     } catch {
@@ -116,8 +116,8 @@ export default function EditMCQs() {
       </div>
 
 
-      <QuestionsPreview 
-        questions={questions} 
+      <QuestionsPreview
+        questions={questions}
         onDelete={(idx) => {
           setQuestions((qs) => {
             const qToDelete = qs[idx];
