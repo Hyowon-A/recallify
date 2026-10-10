@@ -41,8 +41,8 @@ flowchart LR
     folder --> create[Create set]
     create --> upload[Upload PDF]
     upload --> generated[Generated MCQs or flashcards]
-    dashboard --> set[Set details]
-    set --> learn[Practice]
+    dashboard --> deck[Deck details]
+    deck --> learn[Practice]
     learn --> score[Scores and SRS updates]
     dashboard --> library[Public library screen]
 ```
@@ -196,7 +196,7 @@ If the deployed URL changes, update backend CORS before deploying.
 - `PublicLibrary.tsx`: public folders screen; currently depends on `/api/folder/public`
 - `Folder.tsx`: sets inside a folder
 - `Create.tsx`: folder-scoped set creation and PDF generation flow
-- `Set.tsx`: set metadata, actions, and scores
+- `DeckDetails.tsx`: set metadata, actions, and scores
 - `LearnMCQ.tsx`: MCQ practice and score submission
 - `LearnFlashcard.tsx`: flashcard practice and SRS updates
 - `EditMCQs.tsx`: edit MCQ content

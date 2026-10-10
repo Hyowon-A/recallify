@@ -7,7 +7,7 @@ import Folder from "./pages/Folder";
 import PublicLibrary from "./pages/PublicLibrary";
 import LearnMCQ from "./pages/LearnMCQ";
 import LearnFlashcard from "./pages/LearnFlashcard";
-import Set from "./pages/Set";
+import DeckDetails from "./pages/DeckDetails";
 import EditMCQs from "./pages/EditMCQs";
 import EditFlashcards from "./pages/EditFlashcards";
 import Create from "./pages/Create";
@@ -173,7 +173,7 @@ export default function App() {
             path="/sets/:setId"
             element={
               <Protected>
-                <Set />
+                <DeckDetails />
               </Protected>
             }
           />

@@ -2,16 +2,16 @@ import { useEffect, useRef } from "react";
 
 type Props = {
   open: boolean;
-  itemName?: string;            // e.g. set title
+  itemName?: string;            // e.g. deck title
   description?: string;
   loading?: boolean;            // disable buttons while deleting
   onDelete: () => void;
   onClose: () => void;
 };
 
-export default function SetDeleteModal({
+export default function DeckDeleteModal({
   open,
-  itemName = "this set",
+  itemName = "this deck",
   description,
   loading = false,
   onDelete,
@@ -60,6 +60,7 @@ export default function SetDeleteModal({
           {description ??
             `This action cannot be undone. All questions and progress in ${itemName} will be permanently removed.`}
         </p>
+
         <div className="mt-6 flex items-center justify-end gap-2">
           <button
             onClick={onClose}
