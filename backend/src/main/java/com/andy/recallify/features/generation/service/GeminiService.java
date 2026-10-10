@@ -53,7 +53,7 @@ public class GeminiService {
             throw new IllegalStateException("MCQ generation batch settings must be positive.");
         }
         this.apiKey = apiKey;
-        this.apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey;
+        this.apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
         this.batchSize = batchSize;
         this.maxBatches = maxBatches;
         this.maxQuestions = maxQuestions;
