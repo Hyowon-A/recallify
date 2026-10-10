@@ -11,6 +11,7 @@ export type Deck = {
   newC?: number;   // optional
   learn?: number; // optional
   due?: number;   // optional
+  folderPublicId?: string;
 };
 
 export default function DeckCard({ deck }: { deck: Deck }) {

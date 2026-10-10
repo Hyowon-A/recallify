@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import DeckCard from "../components/DeckCard";
-import DeckDeleteModal from "../components/DeckDeleteModal";
+import SetDeleteModal from "../components/SetDeleteModal";
 import SectionHeader from "../components/SectionHeader";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
@@ -37,6 +37,7 @@ type Deck = {
   newC: number;
   learn: number;
   due: number;
+  folderPublicId?: string;
 };
 
 type ApiDeck = {
@@ -49,6 +50,7 @@ type ApiDeck = {
   newC: number;
   learn: number;
   due: number;
+  folderPublicId?: string;
 };
 
 export default function Folder() {
@@ -85,6 +87,7 @@ export default function Folder() {
     newC: d.newC,
     learn: d.learn,
     due: d.due,
+    folderPublicId: d.folderPublicId,
   });
 
   useEffect(() => {
@@ -324,7 +327,7 @@ export default function Folder() {
         </section>
       </div>
 
-      <DeckDeleteModal
+      <SetDeleteModal
         open={deleteOpen}
         itemName={folder?.title ? `folder "${folder.title}"` : "this folder"}
         description="This action cannot be undone. All sets inside this folder may also be permanently removed."

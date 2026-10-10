@@ -3,16 +3,20 @@
 MVN ?= ./mvnw
 COMPOSE ?= docker compose
 
-.PHONY: help build up down logs ps scan
+.PHONY: help build test up down logs ps scan
 
 help:
 	@printf '%s\n' \
 	  'Local Docker:      make build | up | down | logs | ps' \
-			  'Dependency scan:   make scan (runtime dependencies via OSV-Scanner; needs Docker)' \
+	  'Backend tests:     make test' \
+	  'Dependency scan:   make scan (runtime dependencies via OSV-Scanner; needs Docker)' \
 	  'Overrides:         MVN=... COMPOSE=...'
 
 build:
 	$(COMPOSE) build
+
+test:
+	$(MVN) --batch-mode --no-transfer-progress test
 
 up:
 	$(COMPOSE) up --build -d
