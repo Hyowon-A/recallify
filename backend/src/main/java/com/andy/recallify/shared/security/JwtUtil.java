@@ -22,6 +22,7 @@ public class JwtUtil {
         long EXPIRATION_TIME = 1000 * 60 * 15; // 15 minutes
         return Jwts.builder()
                 .subject(email)
+                .claim("token_type", "access")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
@@ -32,6 +33,7 @@ public class JwtUtil {
         long EXPIRATION_TIME = 1000L * 60 * 60 * 24 * 7; // 7 days
         return Jwts.builder()
                 .subject(email)
+                .claim("token_type", "refresh")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
@@ -47,13 +49,23 @@ public class JwtUtil {
                 .getSubject();
     }
 
-    public boolean validateToken(String token) {
+    public boolean isAccessToken(String token) {
+        return hasTokenType(token, "access");
+    }
+
+    public boolean isRefreshToken(String token) {
+        return hasTokenType(token, "refresh");
+    }
+
+    private boolean hasTokenType(String token, String expectedType) {
         try {
-            Jwts.parser()
+            String tokenType = Jwts.parser()
                     .verifyWith(getSigningKey())
                     .build()
-                    .parseSignedClaims(token);
-            return true;
+                    .parseSignedClaims(token)
+                    .getPayload()
+                    .get("token_type", String.class);
+            return expectedType.equals(tokenType);
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }

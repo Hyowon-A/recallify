@@ -146,9 +146,12 @@ public class UserController {
     public ResponseEntity<?> refreshToken(@RequestBody Map<String, String> payload) {
         try {
             String refreshToken = payload.get("refreshToken");
+            if (!jwtUtil.isRefreshToken(refreshToken)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid refresh token"));
+            }
             String email = jwtUtil.extractEmail(refreshToken);
 
-            if (!jwtUtil.validateToken(refreshToken) || !userService.isRefreshTokenValid(email, refreshToken)) {
+            if (!userService.isRefreshTokenValid(email, refreshToken)) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid refresh token"));
             }
 

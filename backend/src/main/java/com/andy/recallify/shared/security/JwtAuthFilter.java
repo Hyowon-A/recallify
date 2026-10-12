@@ -37,6 +37,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
             try {
+                if (!jwtUtil.isAccessToken(token)) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid access token");
+                    return;
+                }
                 String email = jwtUtil.extractEmail(token);
 
                 UsernamePasswordAuthenticationToken authToken =
