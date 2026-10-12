@@ -135,6 +135,10 @@ Production uses an external PostgreSQL database with SSL required. Prepare the s
 ./mvnw clean package
 ```
 
+## Tests And Coverage
+
+From `backend/`, run `make test` for the unit and integration test suite. Run `make unit-test-coverage` to run the suite and print instruction, branch, and line coverage. JaCoCo writes the HTML report to `target/site/jacoco/index.html`.
+
 ## GitHub CI
 
 `.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It packages the app with Java 17, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
@@ -169,7 +173,9 @@ Public routes:
 - `PUT /api/user/resetPassword`
 - `POST /api/user/refresh`
 
-The backend is stateless. Login and registration return an access token and refresh token. Logout invalidates the stored refresh token.
+The API issues signed JWTs with distinct `token_type` claims: access tokens expire after 15 minutes, and refresh tokens after 7 days. Protected routes accept access tokens only. `POST /api/user/refresh` accepts a refresh token only and checks it against the stored token; logout invalidates that stored refresh token. Tokens issued before token-type validation was added are rejected, so users must log in again after upgrading.
+
+Signup, password reset, and profile password changes require at least 10 non-space characters, including one uppercase letter and one number. The backend enforces this rule.
 
 Allowed CORS origins:
 

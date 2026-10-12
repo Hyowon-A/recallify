@@ -37,7 +37,7 @@ Run the backend:
 
 ```bash
 cd backend
-./run-backend.sh
+make up
 ```
 
 Run the frontend:
@@ -82,7 +82,11 @@ Backend:
 ```bash
 cd backend
 ./mvnw clean package
+make test
+make unit-test-coverage
 ```
+
+The coverage command prints instruction, branch, and line coverage and writes an HTML report to `backend/target/site/jacoco/index.html`.
 
 Frontend:
 
@@ -91,6 +95,10 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+## Authentication
+
+The frontend keeps a 15-minute access token and a 7-day refresh token in `localStorage`. Protected API requests require an access token; the refresh endpoint accepts only refresh tokens and checks the stored token. Logging out invalidates the stored refresh token. New and changed passwords require at least 10 non-space characters, including one uppercase letter and one number.
 
 ## Main Flows
 

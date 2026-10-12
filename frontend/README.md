@@ -104,6 +104,10 @@ The frontend stores auth state in `localStorage`:
 - `email`: current user email
 - `name`: current user name
 
+Access tokens last 15 minutes; refresh tokens last 7 days from login. On return to the site, the app restores the session from local storage and refreshes an expired access token. Protected API requests send the access token as a bearer token. Refresh tokens are sent only to `/api/user/refresh`; after the refresh token expires, log in again. Tokens issued before the backend began checking token types require a fresh login.
+
+Signup and password reset require at least 10 non-space characters, one uppercase letter, and one number. The backend enforces the same rule for signup, reset, and profile password changes.
+
 `src/auth.ts` provides:
 
 - `refreshIfNeeded()`: refreshes the access token when it is missing or expired.
