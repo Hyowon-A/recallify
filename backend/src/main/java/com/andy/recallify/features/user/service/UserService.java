@@ -14,6 +14,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
@@ -27,6 +28,9 @@ public class UserService {
 
     private static final Duration RESET_CODE_TTL = Duration.ofMinutes(5);
     private static final int CODE_LEN = 6;
+    private static final Pattern PASSWORD_PATTERN = Pattern.compile("^(?=.*[A-Z])(?=.*\\d)\\S{10,}$");
+    private static final String PASSWORD_POLICY_ERROR =
+            "Password must be 10+ characters with one capital letter and one number.";
 
     @Autowired
     public UserService(UserRepository userRepository, PasswordResetCodeRepository passwordResetCodeRepository, Mailer mailer) {
@@ -44,6 +48,7 @@ public class UserService {
     }
 
     public User addNewUser(User user) {
+        requireValidPassword(user.getPassword());
         Optional<User> userOptional = userRepository.findByEmail(user.getEmail());
         if (userOptional.isPresent()) {
             throw new IllegalArgumentException("Email already in use");
@@ -58,11 +63,11 @@ public class UserService {
         if (userOptional.isPresent()) {
             User user = userOptional.get();
             if (!matches(password, user.getPassword())) {
-                throw new IllegalArgumentException("Wrong password");
+                throw new IllegalArgumentException("Incorrect email or password");
             }
             return user;
         } else {
-            throw new IllegalArgumentException("User not found");
+            throw new IllegalArgumentException("Incorrect email or password");
         }
     }
 
@@ -84,6 +89,8 @@ public class UserService {
         }
 
         if (request.newPassword() != null && !request.newPassword().trim().isEmpty()) {
+            String newPassword = request.newPassword().trim();
+            requireValidPassword(newPassword);
             if (request.currentPassword() == null || request.currentPassword().trim().isEmpty()) {
                 throw new IllegalArgumentException("Current password is required to change password.");
             }
@@ -92,7 +99,7 @@ public class UserService {
                 throw new IllegalArgumentException("Incorrect current password.");
             }
 
-            user.setPassword(hashPassword(request.newPassword().trim()));
+            user.setPassword(hashPassword(newPassword));
         }
         userRepository.save(user);
         return user;
@@ -135,6 +142,12 @@ public class UserService {
         return String.format("%0" + len + "d", rnd.nextInt(n));
     }
 
+    private static void requireValidPassword(String password) {
+        if (password == null || !PASSWORD_PATTERN.matcher(password).matches()) {
+            throw new IllegalArgumentException(PASSWORD_POLICY_ERROR);
+        }
+    }
+
     @Transactional
     public void verifyResetCode(String email, String code) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
@@ -155,6 +168,7 @@ public class UserService {
             throw new IllegalStateException("Invalid or expired code");
         }
     }
+
     @Transactional
     public void resetPassword(String email, String code, String newPassword) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
@@ -164,9 +178,8 @@ public class UserService {
             throw new IllegalArgumentException("Invalid code format");
         }
 
-        if (newPassword == null || newPassword.trim().isEmpty()) {
-            throw new IllegalArgumentException("Password cannot be empty");
-        }
+        String normalizedPassword = newPassword == null ? "" : newPassword.trim();
+        requireValidPassword(normalizedPassword);
 
         User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -179,7 +192,7 @@ public class UserService {
             throw new IllegalStateException("Invalid or expired code");
         }
 
-        user.setPassword(hashPassword(newPassword.trim()));
+        user.setPassword(hashPassword(normalizedPassword));
         resetCode.setUsed(true);
     }
 
