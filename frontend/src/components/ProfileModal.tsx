@@ -30,7 +30,7 @@ export default function ProfileModal({
   const [nameError, setNameError] = useState("");
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/;
+  const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
 
   const { t } = useTranslation();
 
@@ -89,7 +89,7 @@ export default function ProfileModal({
     if (newPassword.trim()) {
       // validate new password only if provided
       if (!passwordRegex.test(newPassword)) {
-        setNewPwError("Password must be 8+ characters with letters & numbers.");
+        setNewPwError("Password must be 10+ characters with one capital letter and one number.");
         valid = false;
       }
       if (newPassword !== confirmPassword) {

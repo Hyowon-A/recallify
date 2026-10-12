@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { API_BASE_URL } from "../config";
 import {useTranslation} from "react-i18next";
 
@@ -18,6 +19,9 @@ export default function AuthModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
+  const [confirmSignupPw, setConfirmSignupPw] = useState("");
+  const [confirmSignupPwError, setConfirmSignupPwError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [emailError, setEmailError] = useState("");
   const [pwError, setPwError] = useState("");
@@ -37,7 +41,7 @@ export default function AuthModal({
   const [confirmPwError, setConfirmPwError] = useState("");
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/;
+  const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
 
   const { t } = useTranslation();
 
@@ -88,7 +92,11 @@ export default function AuthModal({
       valid = false;
     }
     if (!passwordRegex.test(tPw)) {
-      setPwError("Password must be 8+ characters with letters & numbers.");
+      setPwError("Password must be 10+ characters with one capital letter and one number.");
+      valid = false;
+    }
+    if (mode === "signup" && tPw !== confirmSignupPw.trim()) {
+      setConfirmSignupPwError("Passwords do not match.");
       valid = false;
     }
     if (mode === "signup" && tName.length === 0) {
@@ -232,7 +240,7 @@ export default function AuthModal({
 
     // client validation
     if (!passwordRegex.test(pw)) {
-      setNewPwError("Password must be 8+ characters with letters & numbers.");
+      setNewPwError("Password must be 10+ characters with one capital letter and one number.");
       return;
     }
     if (pw !== cpw) {
@@ -334,17 +342,47 @@ export default function AuthModal({
 
               <div>
                 <label className="mb-1 block text-sm font-medium">{(t("auth.password"))}</label>
-                <input
-                  value={pw}
-                  onChange={(e) => onPwChange(e.target.value)}
-                  type="password"
-                  placeholder="••••••••"
-                  className={`${baseInput} ${pwError ? errClass : okClass}`}
-                  aria-invalid={!!pwError}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                />
+                <div className="relative">
+                  <input
+                    value={pw}
+                    onChange={(e) => onPwChange(e.target.value)}
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    className={`${baseInput} pr-16 ${pwError ? errClass : okClass}`}
+                    aria-invalid={!!pwError}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-3 flex items-center text-gray-500 hover:text-emerald-700"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
                 {pwError && <p className="text-sm text-red-500 mt-1">{pwError}</p>}
               </div>
+
+              {mode === "signup" && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium">Confirm password</label>
+                  <input
+                    value={confirmSignupPw}
+                    onChange={(e) => {
+                      setConfirmSignupPw(e.target.value);
+                      setConfirmSignupPwError("");
+                    }}
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    className={`${baseInput} ${confirmSignupPwError ? errClass : okClass}`}
+                    aria-invalid={!!confirmSignupPwError}
+                    autoComplete="new-password"
+                  />
+                  {confirmSignupPwError && <p className="text-sm text-red-500 mt-1">{confirmSignupPwError}</p>}
+                </div>
+              )}
 
               {formError && <p className="text-sm text-red-500">{formError}</p>}
 
