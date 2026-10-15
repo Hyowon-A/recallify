@@ -36,8 +36,8 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Package
-        run: ./mvnw --batch-mode --no-transfer-progress package
+      - name: Test and package
+        run: ./mvnw --batch-mode --no-transfer-progress verify
       - name: Validate local Compose
         run: docker compose config --quiet
       - name: Build Docker image

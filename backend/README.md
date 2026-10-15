@@ -141,7 +141,7 @@ From `backend/`, run `make test` for the unit and integration test suite. Run `m
 
 ## GitHub CI
 
-`.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It packages the app with Java 17, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
+`.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It runs unit and integration tests and packages the app with Java 17, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
 
 ## Pre-commit
 
