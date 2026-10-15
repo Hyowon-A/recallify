@@ -44,10 +44,29 @@ public class FolderService {
         this.setService = setService;
     }
 
+    private User requireUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
+    @Transactional
+    public Long createFolder(String title, Boolean isPublic, String email) {
+        User user = requireUser(email);
+
+        String normalizedTitle = validateFolderTitle(title, user, null, "Folder title is required.");
+
+        Folder folder = new Folder();
+        folder.setUser(user);
+        folder.setTitle(normalizedTitle);
+        folder.setPublic(Boolean.TRUE.equals(isPublic));
+        folderRepository.save(folder);
+        return folder.getId();
+    }
+
     @Transactional(readOnly = true)
     public List<FolderDto> getMyFolders(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = requireUser(email);
+
         List<Folder> folders = folderRepository.findAllByUserOrderByCreatedAtDesc(user);
         if (folders.isEmpty()) {
             return List.of();
@@ -58,12 +77,13 @@ public class FolderService {
                 .filter(set -> set.getFolder() != null && folderIds.contains(set.getFolder().getId()))
                 .toList();
 
-        Map<Long, Long> mcqCountsBySet = sets.isEmpty()
+        List<Long> setIds = sets.stream().map(Set::getId).toList();
+        Map<Long, Long> mcqCountsBySet = setIds.isEmpty()
                 ? Collections.emptyMap()
-                : countBySetId(mcqRepository.countMcqsGroupedBySetIds(sets.stream().map(Set::getId).toList()));
-        Map<Long, Long> flashCountsBySet = sets.isEmpty()
+                : SetService.countBySetId(mcqRepository.countMcqsGroupedBySetIds(setIds));
+        Map<Long, Long> flashCountsBySet = setIds.isEmpty()
                 ? Collections.emptyMap()
-                : countBySetId(flashcardRepository.countFlashcardsGroupedBySetIds(sets.stream().map(Set::getId).toList()));
+                : SetService.countBySetId(flashcardRepository.countFlashcardsGroupedBySetIds(setIds));
 
         Map<Long, int[]> folderTypeCounts = new HashMap<>();
         for (Set set : sets) {
@@ -92,43 +112,18 @@ public class FolderService {
     }
 
     @Transactional
-    public Long createFolder(String title, Boolean isPublic, String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        String normalizedTitle = title == null ? "" : title.trim();
-        if (normalizedTitle.isBlank()) {
-            throw new IllegalArgumentException("Folder title is required.");
-        }
-        if (folderRepository.existsByTitleAndUser(normalizedTitle, user)) {
-            throw new IllegalArgumentException("You already have a folder with this title.");
-        }
-
-        Folder folder = new Folder();
-        folder.setUser(user);
-        folder.setTitle(normalizedTitle);
-        folder.setPublic(Boolean.TRUE.equals(isPublic));
-        folderRepository.save(folder);
-        return folder.getId();
-    }
-
-    @Transactional
     public void editFolder(Long folderId, String title, Boolean isPublic, String email) {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        User user = requireUser(email);
+
         Folder folder = folderRepository.findByIdAndUser(folderId, user)
                 .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
 
         if (title != null) {
-            String normalizedTitle = title.trim();
-            if (normalizedTitle.isBlank()) {
-                throw new IllegalArgumentException("Folder title cannot be empty.");
-            }
-            if (!normalizedTitle.equals(folder.getTitle()) && folderRepository.existsByTitleAndUser(normalizedTitle, user)) {
-                throw new IllegalArgumentException("You already have a folder with this title.");
-            }
+            String normalizedTitle = validateFolderTitle(title, user, folder, "Folder title cannot be empty.");
             folder.setTitle(normalizedTitle);
         }
 
@@ -142,8 +137,9 @@ public class FolderService {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        User user = requireUser(email);
+
         int deleted = folderRepository.deleteOwnedFolder(folderId, user.getId());
         if (deleted == 0) {
             throw new IllegalArgumentException("Folder not found");
@@ -163,8 +159,8 @@ public class FolderService {
             throw new IllegalArgumentException("Folder id is required.");
         }
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = requireUser(email);
+
         Folder folder = folderRepository.findByIdAndUser(folderId, user)
                 .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
         set.setFolder(folder);
@@ -175,25 +171,23 @@ public class FolderService {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        User user = requireUser(email);
+
         folderRepository.findByIdAndUser(folderId, user)
                 .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
-
         return setService.buildSetSummaries(setRepository.findAllByFolderIdAndUser(folderId, user), ignored -> true);
     }
 
-    private Map<Long, Long> countBySetId(List<Object[]> rows) {
-        if (rows == null || rows.isEmpty()) {
-            return Collections.emptyMap();
+    private String validateFolderTitle(String title, User user, Folder currentFolder, String emptyTitleMessage) {
+        String normalizedTitle = title == null ? "" : title.trim();
+        if (normalizedTitle.isBlank()) {
+            throw new IllegalArgumentException(emptyTitleMessage);
         }
-        Map<Long, Long> counts = new HashMap<>();
-        for (Object[] row : rows) {
-            if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
-                continue;
-            }
-            counts.put((Long) row[0], (Long) row[1]);
+        boolean unchanged = currentFolder != null && normalizedTitle.equals(currentFolder.getTitle());
+        if (!unchanged && folderRepository.existsByTitleAndUser(normalizedTitle, user)) {
+            throw new IllegalArgumentException("You already have a folder with this title.");
         }
-        return counts;
+        return normalizedTitle;
     }
 }

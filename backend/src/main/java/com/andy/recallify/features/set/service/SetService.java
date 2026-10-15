@@ -41,8 +41,7 @@ public class SetService {
     }
 
     public Long createSet(String mcqSetTitle, boolean isPublic, Long folderId, String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = requireUser(email);
         String normalizedTitle = mcqSetTitle == null ? "" : mcqSetTitle.trim();
         if (normalizedTitle.isBlank()) {
             throw new IllegalArgumentException("Set title is required.");
@@ -61,16 +60,14 @@ public class SetService {
 
     @Transactional(readOnly = true)
     public List<SetDto> getMySets(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = requireUser(email);
 
         return buildSetSummaries(setRepository.findAllByUser(user), ignored -> true);
     }
 
     @Transactional(readOnly = true)
     public List<SetDto> getPublicSets(String email) {
-        Long userId = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found")).getId();
+        Long userId = requireUser(email).getId();
 
         return buildSetSummaries(setRepository.findAllByIsPublicTrue(), set -> set.getUser().getId().equals(userId));
     }
@@ -140,8 +137,7 @@ public class SetService {
         Set sourceSet = setRepository.findById(sourceSetId)
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
 
-        User user =  userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = requireUser(email);
         Folder folder = resolveOwnedFolder(user, folderId);
 
         // Create a new set for the user
@@ -219,7 +215,7 @@ public class SetService {
                 .toList();
     }
 
-    private Map<Long, Long> countBySetId(List<Object[]> rows) {
+    static Map<Long, Long> countBySetId(List<Object[]> rows) {
         if (rows == null || rows.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -274,5 +270,10 @@ public class SetService {
         if (email == null || !set.getUser().getEmail().equals(email)) {
             throw new SecurityException("Forbidden");
         }
+    }
+
+    private User requireUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 }

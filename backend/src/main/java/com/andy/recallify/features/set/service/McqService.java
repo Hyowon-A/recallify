@@ -98,7 +98,7 @@ public class McqService {
     @Transactional
     public void updateMcqSRS(Long setId, int grade, float interval_hours, float ef, int repetitions) {
         McqSRS mSRS = mcqSRSRepository.findByMcqId(setId)
-                .orElseThrow(() -> new IllegalArgumentException("Flashcard not found"));
+                .orElseThrow(() -> new IllegalArgumentException("MCQ not found"));
 
         UpdateSRSRequest results = estimateNextInterval(grade, interval_hours, ef, repetitions);
 

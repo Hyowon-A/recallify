@@ -27,7 +27,7 @@ public class ScoreService {
 
     public void store(ScoreDto dto, String email) {
         Set set = setRepository.findById(dto.setId())
-                .orElseThrow(() -> new RuntimeException("Set not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
