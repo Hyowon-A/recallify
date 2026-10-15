@@ -73,9 +73,13 @@ public class SetService {
     }
 
     @Transactional(readOnly = true)
-    public SetDto getSetById(Long id) {
+    public SetDto getSetById(Long id, String requesterEmail) {
         Set set = setRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+        boolean isOwner = set.getUser().getEmail().equals(requesterEmail);
+        if (!set.isPublic() && !isOwner) {
+            throw new IllegalArgumentException("Set not found");
+        }
 
         Long setId = set.getId();
 
@@ -85,7 +89,7 @@ public class SetService {
         SetStatsDto mcqStat = mcqSRSRepository.countMcqStats(setId);
         SetStatsDto flStat = flashcardSRSRepository.countFlashcardStats(setId);
 
-        return toSetDto(set, true, mcq, fl, mcqStat, flStat);
+        return toSetDto(set, isOwner, mcq, fl, mcqStat, flStat);
     }
 
     @Transactional

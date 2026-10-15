@@ -9,6 +9,7 @@ import com.andy.recallify.shared.security.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -73,12 +74,14 @@ public class SetController {
     }
 
     @GetMapping("/meta/{setId}")
-    public ResponseEntity<?> getSetMetadata(@PathVariable Long setId) {
+    public ResponseEntity<?> getSetMetadata(@PathVariable Long setId, @AuthenticationPrincipal String email) {
         try {
-            SetDto meta = setService.getSetById(setId);
+            SetDto meta = setService.getSetById(setId, email);
             return ResponseEntity.ok(meta);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
