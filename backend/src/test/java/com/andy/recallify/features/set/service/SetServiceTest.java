@@ -189,7 +189,7 @@ class SetServiceTest {
         when(mcqSRSRepository.countMcqStats(5L)).thenReturn(new SetStatsDto(5L, 1L, 2L, 3L));
         when(flashcardSRSRepository.countFlashcardStats(5L)).thenReturn(null);
 
-        assertThat(service.getSetById(5L)).satisfies(dto -> {
+        assertThat(service.getSetById(5L, "u@x")).satisfies(dto -> {
             assertThat(dto.count()).isEqualTo(2);
             assertThat(dto.type()).isEqualTo("FLASHCARD");
             assertThat(dto.newC()).isZero();
@@ -202,8 +202,55 @@ class SetServiceTest {
     void getSetByIdRejectsMissingSet() {
         when(setRepository.findById(6L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getSetById(6L))
+        assertThatThrownBy(() -> service.getSetById(6L, "u@x"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
+    }
+
+    @Test
+    void getSetByIdAllowsOwnerToReadPrivateSetAndFolderMetadata() {
+        User owner = user();
+        Folder folder = folder(1L, owner);
+        Set set = set(5L, owner, folder);
+        set.setPublic(false);
+        when(setRepository.findById(5L)).thenReturn(Optional.of(set));
+
+        assertThat(service.getSetById(5L, "u@x")).satisfies(dto -> {
+            assertThat(dto.isOwner()).isTrue();
+            assertThat(dto.folderId()).isEqualTo(1L);
+            assertThat(dto.folderTitle()).isEqualTo("Folder");
+        });
+    }
+
+    @Test
+    void getSetByIdHidesPrivateSetFromOtherUsers() {
+        Set set = set(5L, user(), folder(1L, user()));
+        set.setPublic(false);
+        when(setRepository.findById(5L)).thenReturn(Optional.of(set));
+
+        assertThatThrownBy(() -> service.getSetById(5L, "other@x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
+        verifyNoSetMetadataLookups();
+    }
+
+    @Test
+    void getSetByIdAllowsPublicSetButHidesPrivateParentFolderFromOtherUsers() {
+        User owner = user();
+        Set set = set(5L, owner, folder(1L, owner));
+        when(setRepository.findById(5L)).thenReturn(Optional.of(set));
+
+        assertThat(service.getSetById(5L, "other@x")).satisfies(dto -> {
+            assertThat(dto.isOwner()).isFalse();
+            assertThat(dto.folderId()).isNull();
+            assertThat(dto.folderTitle()).isNull();
+            assertThat(dto.folderPublicId()).isNull();
+        });
+    }
+
+    private void verifyNoSetMetadataLookups() {
+        verify(mcqRepository, never()).countMcqsBySetId(any());
+        verify(flashcardRepository, never()).countFlashcardsBySetId(any());
+        verify(mcqSRSRepository, never()).countMcqStats(any());
+        verify(flashcardSRSRepository, never()).countFlashcardStats(any());
     }
 
     @Test
