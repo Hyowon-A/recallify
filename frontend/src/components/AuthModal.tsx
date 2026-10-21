@@ -5,6 +5,17 @@ import {useTranslation} from "react-i18next";
 
 type Mode = "login" | "signup";
 
+declare global {
+  interface Window {
+    google?: {
+      accounts: { id: {
+        initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void;
+        renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number; text: string }) => void;
+      } };
+    };
+  }
+}
+
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
 const labelCls = "mb-1.5 block text-sm font-semibold text-slate-800";
@@ -67,6 +78,65 @@ export default function AuthModal({
 
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+
+  async function handleGoogleCredential(credential: string) {
+    if (loading) return;
+    try {
+      setLoading(true);
+      setFormError("");
+      const res = await fetch(`${API_BASE_URL}/user/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(data?.error || t("auth.googleError"));
+        return;
+      }
+      localStorage.setItem("token", data.accessToken);
+      localStorage.setItem("refreshToken", data.refreshToken);
+      localStorage.setItem("email", data.email);
+      localStorage.setItem("name", data.name);
+      onSuccess({ email: data.email, name: data.name });
+    } catch {
+      setFormError(t("auth.googleError"));
+    } finally {
+      setLoading(false);
+    }
+  }
+  const googleCallbackRef = useRef(handleGoogleCredential);
+  googleCallbackRef.current = handleGoogleCredential;
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || !googleButtonRef.current) return;
+
+    const renderButton = () => {
+      if (!window.google || !googleButtonRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: ({ credential }) => void googleCallbackRef.current(credential),
+      });
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        theme: "outline", size: "large", width: Math.max(200, Math.min(360, googleButtonRef.current.clientWidth)), text: "continue_with",
+      });
+    };
+    const script = document.querySelector<HTMLScriptElement>("#google-identity-script") ?? document.createElement("script");
+    if (!script.id) {
+      script.id = "google-identity-script";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => requestAnimationFrame(renderButton);
+      document.head.appendChild(script);
+    } else if (window.google) {
+      requestAnimationFrame(renderButton);
+    } else {
+      script.addEventListener("load", () => requestAnimationFrame(renderButton), { once: true });
+    }
+  }, []);
 
   // Native modal: focus trap, Escape (fires onClose) and backdrop for free.
   useEffect(() => {
@@ -359,6 +429,10 @@ export default function AuthModal({
               {mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}
             </h2>
             <p className="mt-1.5 text-slate-600">{mode === "login" ? t("auth.loginSub") : t("auth.signupSub")}</p>
+
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+              <div className="mt-6 flex w-full justify-center" ref={googleButtonRef} />
+            )}
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
               {mode === "signup" && (

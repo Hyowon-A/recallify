@@ -10,10 +10,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import org.springframework.dao.DataIntegrityViolationException;
+
 import java.security.SecureRandom;
+import java.util.UUID;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 @Service
@@ -68,6 +72,29 @@ public class UserService {
             return user;
         } else {
             throw new IllegalArgumentException("Incorrect email or password");
+        }
+    }
+
+    public User loginWithGoogle(String email, String name) {
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        String displayName = name != null && !name.isBlank() ? name : normalizedEmail.substring(0, normalizedEmail.indexOf('@'));
+        Optional<User> existing = userRepository.findByEmail(normalizedEmail);
+        if (existing.isPresent()) {
+            // Signup doesn't verify email ownership, so a squatter may know this password; Google proves ownership.
+            User user = existing.get();
+            user.setPassword(hashPassword(UUID.randomUUID().toString()));
+            user.setRefreshToken(null);
+            if (user.getName() == null || user.getName().isBlank()) user.setName(displayName);
+            return userRepository.save(user);
+        }
+        User user = new User();
+        user.setEmail(normalizedEmail);
+        user.setName(displayName);
+        user.setPassword(hashPassword(UUID.randomUUID().toString()));
+        try {
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException e) { // concurrent first sign-in
+            return userRepository.findByEmail(normalizedEmail).orElseThrow(() -> e);
         }
     }
 

@@ -11,6 +11,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.andy.recallify.shared.security.JwtUtil;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,11 +27,16 @@ public class UserController {
     private final UserService userService;
 
     private final JwtUtil jwtUtil;
+    private final JwtDecoder googleJwtDecoder;
+
+    @Value("${GOOGLE_CLIENT_ID:}")
+    private String googleClientId;
 
     @Autowired
-    public UserController(UserService userService, JwtUtil jwtUtil) {
+    public UserController(UserService userService, JwtUtil jwtUtil, JwtDecoder googleJwtDecoder) {
         this.userService = userService;
         this.jwtUtil = jwtUtil;
+        this.googleJwtDecoder = googleJwtDecoder;
     }
 
     @PostMapping("/register")
@@ -69,6 +79,42 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of("error", e.getMessage())
             );
+        }
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> loginWithGoogle(@RequestBody Map<String, String> request) {
+        try {
+            if (googleClientId == null || googleClientId.isBlank()) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "Google sign-in is not configured"));
+            }
+            String credential = request.get("credential");
+            if (credential == null || credential.isBlank()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
+            }
+            Jwt googleToken = googleJwtDecoder.decode(credential);
+            String issuer = googleToken.getIssuer().toString();
+            String googleEmail = googleToken.getClaimAsString("email");
+            String hostedDomain = googleToken.getClaimAsString("hd");
+            if (!googleToken.getAudience().contains(googleClientId)
+                    || !("https://accounts.google.com".equals(issuer) || "accounts.google.com".equals(issuer))
+                    || !Boolean.TRUE.equals(googleToken.getClaim("email_verified"))
+                    || googleEmail == null
+                    || !(googleEmail.toLowerCase().endsWith("@gmail.com") || hostedDomain != null)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
+            }
+            User user = userService.loginWithGoogle(googleEmail, googleToken.getClaimAsString("name"));
+            String accessToken = jwtUtil.generateAccessToken(user.getEmail());
+            String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+            userService.saveRefreshToken(user.getEmail(), refreshToken);
+            return ResponseEntity.ok(Map.of("accessToken", accessToken, "refreshToken", refreshToken,
+                    "name", user.getName(), "email", user.getEmail()));
+        } catch (BadJwtException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
+        } catch (JwtException e) { // e.g. Google's key endpoint unreachable
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "Google sign-in is temporarily unavailable"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Google sign-in failed"));
         }
     }
 

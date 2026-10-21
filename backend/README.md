@@ -75,6 +75,7 @@ DB_USERNAME=postgres
 DB_PASSWORD=postgres
 GEMINI_API_KEY=...
 JWT_SECRET_KEY=replace-with-at-least-32-bytes
+GOOGLE_CLIENT_ID=your-google-web-client-id
 SPRING_MAIL_HOST=smtp.example.com
 SPRING_MAIL_PORT=587
 SPRING_MAIL_USERNAME=...
@@ -100,7 +101,7 @@ docker compose up --build -d
 
 Compose starts the API and a local PostgreSQL 17 database, waits for database readiness, and creates/updates tables using Hibernate. Database settings point to the local container, overriding any remote `DB_*` values in `.env`. Data persists in the `postgres_data` volume across restarts.
 
-Compose reads optional Gemini, JWT, and SMTP settings from `.env`. The default JWT secret and database credentials are for local development only. Without Gemini/SMTP credentials, generation and password reset email are unavailable.
+Compose reads optional Gemini, Google OAuth, JWT, and SMTP settings from `.env`. The default JWT secret and database credentials are for local development only. Without Gemini/SMTP credentials, generation and password reset email are unavailable.
 
 View logs or stop the stack (preserving database data):
 
@@ -174,6 +175,8 @@ Public routes:
 - `POST /api/user/refresh`
 
 The API issues signed JWTs with distinct `token_type` claims: access tokens expire after 15 minutes, and refresh tokens after 7 days. Protected routes accept access tokens only. `POST /api/user/refresh` accepts a refresh token only and checks it against the stored token; logout invalidates that stored refresh token. Tokens issued before token-type validation was added are rejected, so users must log in again after upgrading.
+
+Google sign-in also needs the same Google OAuth web client ID in `GOOGLE_CLIENT_ID` on the backend and `VITE_GOOGLE_CLIENT_ID` on the frontend. Add the frontend's deployed origin and `http://localhost:5173` to the OAuth client's authorized JavaScript origins. Only verified Gmail and Google Workspace accounts are accepted for safe account linking.
 
 Signup, password reset, and profile password changes require at least 10 non-space characters, including one uppercase letter and one number. The backend enforces this rule.
 
