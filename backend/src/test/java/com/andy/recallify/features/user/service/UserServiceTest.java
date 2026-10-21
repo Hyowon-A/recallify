@@ -39,6 +39,32 @@ class UserServiceTest {
     }
 
     @Test
+    void googleLoginCreatesUserWithNameFallback() {
+        when(userRepository.findByEmail("a.b@gmail.com")).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+
+        User user = userService.loginWithGoogle(" A.B@Gmail.com ", null);
+
+        assertThat(user.getEmail()).isEqualTo("a.b@gmail.com");
+        assertThat(user.getName()).isEqualTo("a.b");
+    }
+
+    @Test
+    void googleLoginTakesOverExistingAccountAndClearsOldCredentials() {
+        User existing = newUser();
+        existing.setEmail("a@gmail.com");
+        existing.setPassword(UserService.hashPassword("SquatterPw1"));
+        existing.setRefreshToken("old");
+        when(userRepository.findByEmail("a@gmail.com")).thenReturn(Optional.of(existing));
+        when(userRepository.save(existing)).thenReturn(existing);
+
+        User user = userService.loginWithGoogle("a@gmail.com", "A");
+
+        assertThat(user.getRefreshToken()).isNull();
+        assertThat(UserService.matches("SquatterPw1", user.getPassword())).isFalse();
+    }
+
+    @Test
     void signupRejectsPasswordsThatDoNotMeetPolicy() {
         User user = newUser();
         user.setPassword("short1");

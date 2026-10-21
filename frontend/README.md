@@ -93,6 +93,7 @@ For deployment, set `VITE_API_URL` to the backend origin without `/api`:
 
 ```properties
 VITE_API_URL=https://example.com
+VITE_GOOGLE_CLIENT_ID=your-google-web-client-id
 ```
 
 ## Authentication
