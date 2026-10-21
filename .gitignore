@@ -8,8 +8,11 @@ target/
 
 .idea/
 .vscode/
+.claude/
+CLAUDE.md
 *.iml
 
 HELP.md
 benchmarks/results/
 benchmarks/sample.pdf
+docs/
