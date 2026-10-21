@@ -29,10 +29,9 @@ export default function Layout({
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to={user ? "/dashboard" : "/"}
-              className="brand-font text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+              className="brand-font text-2xl font-bold tracking-tight text-emerald-600 sm:text-3xl"
             >
-              <span className="text-slate-900">Recall</span>
-              <span className="text-emerald-600">ify</span>
+              Recallify
             </Link>
             {user ? (
               <>

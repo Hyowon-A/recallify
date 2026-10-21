@@ -1,9 +1,31 @@
-import { useEffect, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { API_BASE_URL } from "../config";
 import {useTranslation} from "react-i18next";
 
 type Mode = "login" | "signup";
+
+const focusRing =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+const labelCls = "mb-1.5 block text-sm font-semibold text-slate-800";
+const inputCls = (error: string) =>
+  `h-12 w-full rounded-xl border bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-4 disabled:bg-slate-50 disabled:text-slate-500 ${
+    error
+      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15"
+      : "border-slate-200 hover:border-slate-300 focus:border-emerald-500 focus:ring-emerald-500/15"
+  }`;
+const primaryBtn = `mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-slate-900 font-semibold text-white shadow-lg shadow-slate-900/10 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const linkBtn = `rounded font-semibold text-emerald-700 underline-offset-4 hover:text-emerald-900 hover:underline ${focusRing}`;
+
+function FieldError({ id, msg }: { id: string; msg: string }) {
+  if (!msg) return null;
+  return (
+    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm text-rose-600">
+      <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+      {msg}
+    </p>
+  );
+}
 
 export default function AuthModal({
   mode,
@@ -44,6 +66,15 @@ export default function AuthModal({
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
 
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Native modal: focus trap, Escape (fires onClose) and backdrop for free.
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (!d.open) d.showModal();
+    d.querySelector<HTMLInputElement>("input")?.focus();
+  }, []);
 
   // Clear field-specific errors as user types
   const onEmailChange = (v: string) => {
@@ -281,148 +312,168 @@ export default function AuthModal({
     }
   }
 
-  // helper: input classes with red border on error
-  const baseInput =
-    "w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-400";
-  const errClass = "border-red-400";
-  const okClass = "border-gray-200";
+  const openForgot = () => {
+    setForgotPw(true);
+    setForgotEmail(email); // prefill with whatever they typed
+    setForgotError("");
+    setForgotStatus(null);
+  };
+
+  const revealBtn = (
+    <button
+      type="button"
+      className={`absolute inset-y-0 right-1 my-auto grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:text-emerald-700 ${focusRing}`}
+      onClick={() => setShowPassword(!showPassword)}
+      aria-label={showPassword ? t("auth.hidePw") : t("auth.showPw")}
+      aria-pressed={showPassword}
+    >
+      {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    </button>
+  );
+
+  const pwDescribedBy = pwError ? "auth-password-error" : mode === "signup" ? "auth-password-hint" : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-labelledby="auth-title"
+      className="w-[calc(100%-2rem)] max-w-[440px] rounded-[28px] bg-white text-slate-900 shadow-2xl shadow-slate-950/20 backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+    >
+      <div className="p-6 sm:p-8">
+        <div className="mb-6 flex items-center justify-between">
+          <span className="brand-font text-xl font-bold tracking-tight text-emerald-600">Recallify</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("auth.close")}
+            className={`-mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}
+          >
+            <X aria-hidden className="h-5 w-5" />
+          </button>
+        </div>
+
         {!forgotPw ? (
           <>
-            {/* Tabs */}
-            <div className="mx-auto mb-6 flex w-fit rounded-full bg-gray-100 p-1">
-              <button
-                onClick={() => onSwitch("login")}
-                className={`px-4 py-1.5 rounded-full text-sm font-semibold ${
-                  mode === "login" ? "bg-white shadow text-emerald-700" : "text-gray-600"
-                }`}
-              >
-                {(t("landing.login"))}
-              </button>
-              <button
-                onClick={() => onSwitch("signup")}
-                className={`px-4 py-1.5 rounded-full text-sm font-semibold ${
-                  mode === "signup" ? "bg-white shadow text-emerald-700" : "text-gray-600"
-                }`}
-              >
-                {(t("landing.signup"))}
-              </button>
-            </div>
+            <h2 id="auth-title" className="brand-font text-2xl font-bold tracking-tight text-slate-950">
+              {mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}
+            </h2>
+            <p className="mt-1.5 text-slate-600">{mode === "login" ? t("auth.loginSub") : t("auth.signupSub")}</p>
 
-            <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+            <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
               {mode === "signup" && (
                 <div>
-                  <label className="mb-1 block text-sm font-medium">{(t("auth.name"))}</label>
+                  <label htmlFor="auth-name" className={labelCls}>{t("auth.name")}</label>
                   <input
+                    id="auth-name"
                     value={name}
                     onChange={(e) => onNameChange(e.target.value)}
-                    placeholder="Your name"
-                    className={`${baseInput} ${okClass}`}
+                    placeholder={t("auth.namePh")}
+                    className={inputCls("")}
                     autoComplete="name"
                   />
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-sm font-medium">{(t("auth.email"))}</label>
+                <label htmlFor="auth-email" className={labelCls}>{t("auth.email")}</label>
                 <input
+                  id="auth-email"
                   value={email}
                   onChange={(e) => onEmailChange(e.target.value)}
                   type="email"
                   placeholder="you@example.com"
-                  className={`${baseInput} ${emailError ? errClass : okClass}`}
+                  className={inputCls(emailError)}
                   aria-invalid={!!emailError}
+                  aria-describedby={emailError ? "auth-email-error" : undefined}
                   autoComplete="email"
                 />
-                {emailError && <p className="text-sm text-red-500 mt-1">{emailError}</p>}
+                <FieldError id="auth-email-error" msg={emailError} />
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium">{(t("auth.password"))}</label>
+                <div className="mb-1.5 flex items-center justify-between gap-3">
+                  <label htmlFor="auth-password" className="text-sm font-semibold text-slate-800">
+                    {t("auth.password")}
+                  </label>
+                  {mode === "login" && (
+                    <button type="button" onClick={openForgot} className={`text-sm ${linkBtn}`}>
+                      {t("auth.forgotPw")}
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <input
+                    id="auth-password"
                     value={pw}
                     onChange={(e) => onPwChange(e.target.value)}
                     type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    className={`${baseInput} pr-16 ${pwError ? errClass : okClass}`}
+                    className={`${inputCls(pwError)} pr-12`}
                     aria-invalid={!!pwError}
+                    aria-describedby={pwDescribedBy}
                     autoComplete={mode === "login" ? "current-password" : "new-password"}
                   />
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-3 flex items-center text-gray-500 hover:text-emerald-700"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                  </button>
+                  {revealBtn}
                 </div>
-                {pwError && <p className="text-sm text-red-500 mt-1">{pwError}</p>}
+                {pwError ? (
+                  <FieldError id="auth-password-error" msg={pwError} />
+                ) : (
+                  mode === "signup" && (
+                    <p id="auth-password-hint" className="mt-1.5 text-sm text-slate-500">{t("auth.pwHint")}</p>
+                  )
+                )}
               </div>
 
               {mode === "signup" && (
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Confirm password</label>
+                  <label htmlFor="auth-confirm" className={labelCls}>{t("auth.confirmPw")}</label>
                   <input
+                    id="auth-confirm"
                     value={confirmSignupPw}
                     onChange={(e) => {
                       setConfirmSignupPw(e.target.value);
                       setConfirmSignupPwError("");
                     }}
                     type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    className={`${baseInput} ${confirmSignupPwError ? errClass : okClass}`}
+                    className={inputCls(confirmSignupPwError)}
                     aria-invalid={!!confirmSignupPwError}
+                    aria-describedby={confirmSignupPwError ? "auth-confirm-error" : undefined}
                     autoComplete="new-password"
                   />
-                  {confirmSignupPwError && <p className="text-sm text-red-500 mt-1">{confirmSignupPwError}</p>}
+                  <FieldError id="auth-confirm-error" msg={confirmSignupPwError} />
                 </div>
               )}
 
-              {formError && <p className="text-sm text-red-500">{formError}</p>}
+              {formError && (
+                <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700">
+                  <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                  {formError}
+                </p>
+              )}
 
-              <button
-                className="mt-2 w-full rounded-lg bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                disabled={loading}
-              >
-                {loading ? (mode === "login" ? "Logging in..." : "Signing up...") : mode === "login" ? (t("landing.login")) : (t("landing.signup"))}
+              <button className={primaryBtn} disabled={loading}>
+                {loading && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                {loading ? (mode === "login" ? "Logging in..." : "Signing up...") : mode === "login" ? t("landing.login") : t("landing.signup")}
               </button>
             </form>
 
-            <div className="mt-3 flex items-center justify-between text-sm">
-              <button
-                className="text-emerald-700 hover:underline"
-                onClick={() => {
-                  setForgotPw(true);
-                  setForgotEmail(email); // prefill with whatever they typed
-                  setForgotError("");
-                  setForgotStatus(null);
-                }}
-              >
-                {(t("auth.forgotPw"))}
+            <p className="mt-6 text-center text-sm text-slate-600">
+              {mode === "login" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
+              <button type="button" onClick={() => onSwitch(mode === "login" ? "signup" : "login")} className={linkBtn}>
+                {mode === "login" ? t("landing.signup") : t("landing.login")}
               </button>
-              <button onClick={onClose} className="text-gray-500 hover:underline">
-              {(t("auth.close"))}
-              </button>
-            </div>
+            </p>
           </>
         ) : (
           // Forgot Password View
           <>
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold">Reset your password</h2>
-              <p className="text-sm text-gray-600">
-                Enter your email and we’ll send you a link to reset your password.
-              </p>
-            </div>
+            <h2 id="auth-title" className="brand-font text-2xl font-bold tracking-tight text-slate-950">
+              Reset your password
+            </h2>
+            <p className="mt-1.5 text-slate-600">Enter your email and we’ll send you a 6-digit code.</p>
 
             <form
-              className="space-y-3"
+              className="mt-6 space-y-4"
               onSubmit={
                 forgotStatus === "verified"
                   ? handleSaveNewPassword
@@ -433,8 +484,9 @@ export default function AuthModal({
               noValidate
             >
               <div>
-                <label className="mb-1 block text-sm font-medium">Email</label>
+                <label htmlFor="forgot-email" className={labelCls}>Email</label>
                 <input
+                  id="forgot-email"
                   value={forgotEmail}
                   onChange={(e) => {
                     setForgotEmail(e.target.value);
@@ -442,108 +494,110 @@ export default function AuthModal({
                   }}
                   type="email"
                   placeholder="you@example.com"
-                  className={`${baseInput} ${forgotError && forgotStatus !== "sent" ? errClass : okClass}`}
+                  className={inputCls(forgotError && forgotStatus !== "sent" ? forgotError : "")}
                   aria-invalid={!!forgotError && forgotStatus !== "sent"}
                   autoComplete="email"
                   disabled={forgotStatus === "sent"} // lock after sending
                 />
-                {forgotError && forgotStatus !== "sent" && (
-                  <p className="text-sm text-red-500 mt-1">{forgotError}</p>
-                )}
+                {forgotStatus !== "sent" && <FieldError id="forgot-email-error" msg={forgotError} />}
 
                 {forgotStatus === "sent" && (
-                    <>
-                      <p className="text-sm text-emerald-600 mt-2">
-                        If an account exists for this email, a reset code has been sent.
-                      </p>
+                  <>
+                    <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800">
+                      If an account exists for this email, a reset code has been sent.
+                    </p>
 
-                      <label className="mt-3 mb-1 block text-sm font-medium">Reset Code</label>
+                    <label htmlFor="forgot-code" className={`${labelCls} mt-4`}>Reset code</label>
+                    <input
+                      id="forgot-code"
+                      value={resetCode}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setResetCode(v);
+                        if (forgotError) setForgotError("");
+                      }}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      className={`${inputCls(forgotError)} tracking-[0.3em]`}
+                      aria-invalid={!!forgotError}
+                    />
+                    <FieldError id="forgot-code-error" msg={forgotError} />
+                  </>
+                )}
+              </div>
+
+              {forgotStatus === "verified" && (
+                <>
+                  <div>
+                    <label htmlFor="forgot-new" className={labelCls}>New password</label>
+                    <div className="relative">
                       <input
-                        value={resetCode}
-                        onChange={(e) => {
-                          const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-                          setResetCode(v);
-                          if (forgotError) setForgotError("");
-                        }}
-                        inputMode="numeric"
-                        pattern="\d{6}"
-                        maxLength={6}
-                        placeholder="6-digit code"
-                        className={`${baseInput} ${forgotError ? errClass : okClass}`}
-                        aria-invalid={!!forgotError}
+                        id="forgot-new"
+                        type={showPassword ? "text" : "password"}
+                        className={`${inputCls(newPwError)} pr-12`}
+                        value={newPassword}
+                        onChange={(e) => onNewPwChange(e.target.value)}
+                        autoComplete="new-password"
                       />
-                      {forgotError && <p className="text-sm text-red-500 mt-1">{forgotError}</p>}
-                    </>
-                  )}
-
-                  {forgotStatus === "verified" && (
-                    <>
-                      <div>
-                        <label className="mb-1 block text-sm font-medium">New Password</label>
-                        <input
-                          type="password"
-                          className={`${baseInput} ${newPwError ? errClass : okClass}`}
-                          value={newPassword}
-                          onChange={(e) => onNewPwChange(e.target.value)}
-                          placeholder="••••••••"
-                          autoComplete="new-password"
-                        />
-                        {newPwError && <p className="text-sm text-red-500 mt-1">{newPwError}</p>}
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-sm font-medium">Confirm New Password</label>
-                        <input
-                          type="password"
-                          className={`${baseInput} ${confirmPwError ? errClass : okClass}`}
-                          value={confirmPassword}
-                          onChange={(e) => onConfirmPwChange(e.target.value)}
-                          placeholder="••••••••"
-                          autoComplete="new-password"
-                        />
-                        {confirmPwError && <p className="text-sm text-red-500 mt-1">{confirmPwError}</p>}
-                      </div>
-                      {forgotError && <p className="text-sm text-red-500">{forgotError}</p>}
-                    </>
-                  )}
-
-                  <button
-                    className="mt-2 w-full rounded-lg bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                    disabled={forgotLoading}
-                  >
-                    {forgotLoading
-                      ? forgotStatus === "verified"
-                        ? "Saving..."
-                        : forgotStatus === "sent"
-                        ? "Verifying..."
-                        : "Sending..."
-                      : forgotStatus === "verified"
-                      ? "Save new password"
-                      : forgotStatus === "sent"
-                      ? "Verify code"
-                      : "Send code"}
-                  </button>
+                      {revealBtn}
+                    </div>
+                    {newPwError ? (
+                      <FieldError id="forgot-new-error" msg={newPwError} />
+                    ) : (
+                      <p className="mt-1.5 text-sm text-slate-500">{t("auth.pwHint")}</p>
+                    )}
                   </div>
-                </form>
+                  <div>
+                    <label htmlFor="forgot-confirm" className={labelCls}>Confirm new password</label>
+                    <input
+                      id="forgot-confirm"
+                      type={showPassword ? "text" : "password"}
+                      className={inputCls(confirmPwError)}
+                      value={confirmPassword}
+                      onChange={(e) => onConfirmPwChange(e.target.value)}
+                      autoComplete="new-password"
+                    />
+                    <FieldError id="forgot-confirm-error" msg={confirmPwError} />
+                  </div>
+                  <FieldError id="forgot-error" msg={forgotError} />
+                </>
+              )}
 
-            <div className="mt-3 flex items-center justify-between text-sm">
-              <button
-                className="text-gray-600 hover:underline"
-                onClick={() => {
-                  setForgotPw(false);
-                  setForgotEmail("");
-                  setForgotError("");
-                  setForgotStatus(null);
-                }}
-              >
-                ← Back to log in
+              <button className={primaryBtn} disabled={forgotLoading}>
+                {forgotLoading && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                {forgotLoading
+                  ? forgotStatus === "verified"
+                    ? "Saving..."
+                    : forgotStatus === "sent"
+                    ? "Verifying..."
+                    : "Sending..."
+                  : forgotStatus === "verified"
+                  ? "Save new password"
+                  : forgotStatus === "sent"
+                  ? "Verify code"
+                  : "Send code"}
               </button>
-              <button onClick={onClose} className="text-gray-500 hover:underline">
-                Close
-              </button>
-            </div>
+            </form>
+
+            <button
+              type="button"
+              className={`mx-auto mt-6 flex items-center gap-1.5 rounded text-sm font-semibold text-slate-600 hover:text-slate-900 ${focusRing}`}
+              onClick={() => {
+                setForgotPw(false);
+                setForgotEmail("");
+                setForgotError("");
+                setForgotStatus(null);
+              }}
+            >
+              <ArrowLeft aria-hidden className="h-4 w-4" />
+              Back to log in
+            </button>
           </>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
