@@ -22,12 +22,11 @@ Spring Boot REST API for Recallify. It handles authentication, folders, folder-o
 backend/
   src/main/java/com/andy/recallify/
     RecallifyApplication.java
-    features/
-      generation/  PDF upload and Gemini generation
-      set/         folders, sets, MCQs, flashcards, scores, SRS
-      user/        auth, profile, refresh tokens, password reset
+    identity/      authentication, profile, password reset, identity API
+    content/       folders, sets, MCQs, flashcards
+    study/         scores, spaced repetition, study API
+    generation/    PDF upload, Gemini API, generation API
     shared/
-      config/      mail configuration
       security/    JWT utilities, auth filter, security config
   src/main/resources/
     application.yml
@@ -41,15 +40,17 @@ backend/
 flowchart LR
     client[Frontend] --> api[Spring Boot API]
     api --> security[JWT filter]
-    api --> user[User service]
-    api --> sets[Set services]
-    api --> generation[Generation services]
+    api --> identity[Identity context]
+    api --> content[Content context]
+    content -->|identity API| identity
+    content -->|study API| study[Study context]
+    content -->|generation API| generation[Generation context]
     generation --> pdf[PDFBox]
     generation --> gemini[Gemini API]
-    user --> mail[SMTP mail]
-    user --> db[(PostgreSQL)]
-    sets --> db
-    generation --> db
+    identity --> mail[SMTP mail]
+    identity --> db[(PostgreSQL)]
+    content --> db
+    study --> db
 ```
 
 ## Requirements
