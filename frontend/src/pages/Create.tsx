@@ -13,6 +13,8 @@ type FolderState = {
   flashSetCount: number;
 };
 
+const duplicateSetTitleMessage = "You already have a set with this title.";
+
 export default function CreateMCQs() {
   const loc = useLocation() as {
     state?: {
@@ -38,7 +40,9 @@ export default function CreateMCQs() {
   const [count, setCount] = useState(10);
 
   const [loading, setLoading] = useState(false);
-  const [generationError, setGenerationError] = useState(false);
+  const [generationError, setGenerationError] = useState<
+    "duplicateTitle" | "failed" | null
+  >(null);
   const [isPublic, setIsPublic] = useState(false);
 
   const [level, setLevel] = useState<"easy" | "normal" | "hard">("normal");
@@ -78,7 +82,7 @@ export default function CreateMCQs() {
     }
 
     setLoading(true);
-    setGenerationError(false);
+    setGenerationError(null);
 
     let setId: string | number | undefined;
     let generationSucceeded = false;
@@ -94,7 +98,8 @@ export default function CreateMCQs() {
       });
 
       if (!createRes.ok) {
-        throw new Error(`Create set failed: ${await createRes.text()}`);
+        const message = await createRes.text();
+        throw new Error(`Create set failed: ${message}`);
       }
 
       ({ id: setId } = await createRes.json());
@@ -146,7 +151,12 @@ export default function CreateMCQs() {
           console.error("Failed to delete incomplete set", cleanupError);
         }
       }
-      setGenerationError(true);
+      setGenerationError(
+        error instanceof Error &&
+          error.message.includes(duplicateSetTitleMessage)
+          ? "duplicateTitle"
+          : "failed",
+      );
     } finally {
       setLoading(false);
     }
@@ -363,7 +373,7 @@ export default function CreateMCQs() {
 
         {generationError && (
           <p role="alert" className="mt-5 text-sm font-medium text-red-700">
-            {t("create.generate.failed")}
+            {t(`create.generate.${generationError}`)}
           </p>
         )}
 
