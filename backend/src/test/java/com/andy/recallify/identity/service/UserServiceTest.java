@@ -6,6 +6,7 @@ import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.PasswordResetCodeRepository;
 import com.andy.recallify.identity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,7 +29,14 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private PasswordResetCodeRepository passwordResetCodeRepository;
     @Mock private Mailer mailer;
+    @Mock private PasswordResetRateLimiter resetRateLimiter;
     @InjectMocks private UserService userService;
+
+    @BeforeEach
+    void allowResetAttemptsByDefault() {
+        lenient().when(resetRateLimiter.allowSend(anyString(), anyString())).thenReturn(true);
+        lenient().when(resetRateLimiter.allowVerification(anyString(), anyString())).thenReturn(true);
+    }
 
     @Test
     void hashPasswordAndMatchesUseHashedValues() {
@@ -173,7 +182,7 @@ class UserServiceTest {
         User user = newUser();
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
-        userService.sendResetCode(user.getEmail());
+        userService.sendResetCode(user.getEmail(), "127.0.0.1");
 
         ArgumentCaptor<PasswordResetCode> codeCaptor = ArgumentCaptor.forClass(PasswordResetCode.class);
         verify(passwordResetCodeRepository).deleteByUser(user);
@@ -185,14 +194,14 @@ class UserServiceTest {
         assertThat(UserService.matches(matcher.group(1), codeCaptor.getValue().getHashedCode())).isTrue();
         assertThat(codeCaptor.getValue().getExpiresAt()).isAfter(Instant.now());
         assertThat(codeCaptor.getValue().isUsed()).isFalse();
+        assertThat(codeCaptor.getValue().getFailedAttempts()).isZero();
     }
 
     @Test
     void sendResetCodeRejectsUnknownEmail() {
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.sendResetCode("missing@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
+        userService.sendResetCode("missing@example.com", "127.0.0.1");
         verifyNoInteractions(passwordResetCodeRepository, mailer);
     }
 
@@ -203,32 +212,27 @@ class UserServiceTest {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)).thenReturn(Optional.of(code));
 
-        userService.verifyResetCode(" USER@example.com ", "123456");
-        assertThatThrownBy(() -> userService.verifyResetCode(user.getEmail(), "bad"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid code format");
-        assertThatThrownBy(() -> userService.verifyResetCode(user.getEmail(), "654321"))
-                .isInstanceOf(IllegalStateException.class).hasMessage("Invalid or expired code");
+        assertThat(userService.verifyResetCode(" USER@example.com ", "123456", "127.0.0.1")).isTrue();
+        assertThat(userService.verifyResetCode(user.getEmail(), "bad", "127.0.0.1")).isFalse();
+        assertThat(userService.verifyResetCode(user.getEmail(), "654321", "127.0.0.1")).isFalse();
+        assertThat(code.getFailedAttempts()).isEqualTo(2);
 
         code.setUsed(true);
-        assertThatThrownBy(() -> userService.verifyResetCode(user.getEmail(), "123456"))
-                .isInstanceOf(IllegalStateException.class).hasMessage("Invalid or expired code");
+        assertThat(userService.verifyResetCode(user.getEmail(), "123456", "127.0.0.1")).isFalse();
         code.setUsed(false);
         code.setExpiresAt(Instant.now().minusSeconds(1));
-        assertThatThrownBy(() -> userService.verifyResetCode(user.getEmail(), "123456"))
-                .isInstanceOf(IllegalStateException.class).hasMessage("Invalid or expired code");
+        assertThat(userService.verifyResetCode(user.getEmail(), "123456", "127.0.0.1")).isFalse();
     }
 
     @Test
     void verifyResetCodeRejectsMissingUserOrCode() {
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> userService.verifyResetCode("missing@example.com", "123456"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
+        assertThat(userService.verifyResetCode("missing@example.com", "123456", "127.0.0.1")).isFalse();
 
         User user = newUser();
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> userService.verifyResetCode(user.getEmail(), "123456"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid or expired code");
+        assertThat(userService.verifyResetCode(user.getEmail(), "123456", "127.0.0.1")).isFalse();
     }
 
     @Test
@@ -238,7 +242,7 @@ class UserServiceTest {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)).thenReturn(Optional.of(code));
 
-        userService.resetPassword(" USER@example.com ", "123456", "NewCorrect9");
+        assertThat(userService.resetPassword(" USER@example.com ", "123456", "NewCorrect9", "127.0.0.1")).isTrue();
 
         assertThat(UserService.matches("NewCorrect9", user.getPassword())).isTrue();
         assertThat(code.isUsed()).isTrue();
@@ -246,14 +250,29 @@ class UserServiceTest {
 
     @Test
     void resetPasswordRejectsInvalidCodePasswordOrUnknownUser() {
-        assertThatThrownBy(() -> userService.resetPassword("user@example.com", "bad", "NewCorrect9"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid code format");
-        assertThatThrownBy(() -> userService.resetPassword("user@example.com", "123456", "NoNumberPass"))
+        assertThat(userService.resetPassword("user@example.com", "bad", "NewCorrect9", "127.0.0.1")).isFalse();
+        assertThatThrownBy(() -> userService.resetPassword("user@example.com", "123456", "NoNumberPass", "127.0.0.1"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("one number");
 
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> userService.resetPassword("missing@example.com", "123456", "NewCorrect9"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
+        assertThat(userService.resetPassword("missing@example.com", "123456", "NewCorrect9", "127.0.0.1")).isFalse();
+    }
+
+    @Test
+    void resetCodeIsInvalidatedAfterFiveWrongAttempts() {
+        User user = newUser();
+        PasswordResetCode code = activeCode(user, "123456");
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)).thenReturn(Optional.of(code));
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThat(userService.verifyResetCode(user.getEmail(), "000000", "127.0.0.1")).isFalse();
+        }
+
+        assertThat(code.getFailedAttempts()).isEqualTo(5);
+        assertThat(code.isUsed()).isTrue();
+        assertThat(userService.verifyResetCode(user.getEmail(), "123456", "127.0.0.1")).isFalse();
+        verify(passwordResetCodeRepository, times(5)).save(code);
     }
 
     @Test

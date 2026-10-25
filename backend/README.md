@@ -88,7 +88,8 @@ Notes (Compose overrides database settings for local development):
 
 - `server.port` defaults to `8080`.
 - PostgreSQL is configured with `sslmode=require`.
-- `spring.jpa.hibernate.ddl-auto` is `none`, so the database must already be prepared.
+- `spring.jpa.hibernate.ddl-auto` is `validate`, so the database schema must already be prepared.
+- Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

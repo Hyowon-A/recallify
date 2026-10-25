@@ -27,20 +27,23 @@ public class UserService {
     private final PasswordResetCodeRepository passwordResetCodeRepository;
 
     private final Mailer mailer;
+    private final PasswordResetRateLimiter resetRateLimiter;
 
     private static final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
     private static final Duration RESET_CODE_TTL = Duration.ofMinutes(5);
+    private static final int RESET_CODE_MAX_ATTEMPTS = 5;
     private static final int CODE_LEN = 6;
     private static final Pattern PASSWORD_PATTERN = Pattern.compile("^(?=.*[A-Z])(?=.*\\d)\\S{10,}$");
     private static final String PASSWORD_POLICY_ERROR =
             "Password must be 10+ characters with one capital letter and one number.";
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordResetCodeRepository passwordResetCodeRepository, Mailer mailer) {
+    public UserService(UserRepository userRepository, PasswordResetCodeRepository passwordResetCodeRepository, Mailer mailer, PasswordResetRateLimiter resetRateLimiter) {
         this.userRepository = userRepository;
         this.passwordResetCodeRepository = passwordResetCodeRepository;
         this.mailer = mailer;
+        this.resetRateLimiter = resetRateLimiter;
     }
 
     public static String hashPassword(String plainPassword) {
@@ -126,20 +129,20 @@ public class UserService {
     }
 
     @Transactional
-    public void sendResetCode(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void sendResetCode(String email, String ip) {
+        String normalizedEmail = normalizeEmail(email);
+        if (!resetRateLimiter.allowSend(normalizedEmail, ip)) return;
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null) return;
 
-        // delete old reset codes for this user
         passwordResetCodeRepository.deleteByUser(user);
 
         String code = generateNumericCode(CODE_LEN);
-        var prc = new PasswordResetCode();
-        prc.setUser(user);
-        prc.setHashedCode(hashPassword(code));
-        prc.setExpiresAt(Instant.now().plus(RESET_CODE_TTL));
-        prc.setUsed(false);
-        passwordResetCodeRepository.save(prc);
+        var resetCode = new PasswordResetCode();
+        resetCode.setUser(user);
+        resetCode.setHashedCode(hashPassword(code));
+        resetCode.setExpiresAt(Instant.now().plus(RESET_CODE_TTL));
+        passwordResetCodeRepository.save(resetCode);
 
         mailer.send(
                 user.getEmail(),
@@ -153,13 +156,12 @@ public class UserService {
                 If you didn't request this, please ignore this email.
                 """.formatted(user.getName(), code, RESET_CODE_TTL.toMinutes())
         );
-
     }
 
     private String generateNumericCode(int len) {
-        var rnd = new SecureRandom();
-        int n = (int)Math.pow(10, len);
-        return String.format("%0" + len + "d", rnd.nextInt(n));
+        var random = new SecureRandom();
+        int bound = (int) Math.pow(10, len);
+        return String.format("%0" + len + "d", random.nextInt(bound));
     }
 
     private static void requireValidPassword(String password) {
@@ -169,51 +171,58 @@ public class UserService {
     }
 
     @Transactional
-    public void verifyResetCode(String email, String code) {
-        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
-        String normalizedCode  = code == null ? "" : code.trim();
-
-        if (!normalizedCode.matches("\\d{6}")) {
-            throw new IllegalArgumentException("Invalid code format");
-        }
-
-        User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        PasswordResetCode resetCode = passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired code"));
-
-        if (resetCode.isUsed() || resetCode.getExpiresAt().isBefore(Instant.now())
-                || !matches(normalizedCode, resetCode.getHashedCode())) {
-            throw new IllegalStateException("Invalid or expired code");
-        }
+    public boolean verifyResetCode(String email, String code, String ip) {
+        String normalizedEmail = normalizeEmail(email);
+        if (!resetRateLimiter.allowVerification(normalizedEmail, ip)) return false;
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null) return false;
+        PasswordResetCode resetCode = passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user).orElse(null);
+        if (resetCode == null) return false;
+        if (isValidResetCode(resetCode, code)) return true;
+        recordFailedAttempt(resetCode);
+        return false;
     }
 
     @Transactional
-    public void resetPassword(String email, String code, String newPassword) {
-        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
-        String normalizedCode = code == null ? "" : code.trim();
-
-        if (!normalizedCode.matches("\\d{6}")) {
-            throw new IllegalArgumentException("Invalid code format");
-        }
-
+    public boolean resetPassword(String email, String code, String newPassword, String ip) {
+        String normalizedEmail = normalizeEmail(email);
+        if (!resetRateLimiter.allowVerification(normalizedEmail, ip)) return false;
         String normalizedPassword = newPassword == null ? "" : newPassword.trim();
         requireValidPassword(normalizedPassword);
 
-        User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        PasswordResetCode resetCode = passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired code"));
-
-        if (resetCode.isUsed() || resetCode.getExpiresAt().isBefore(Instant.now())
-                || !matches(normalizedCode, resetCode.getHashedCode())) {
-            throw new IllegalStateException("Invalid or expired code");
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null) return false;
+        PasswordResetCode resetCode = passwordResetCodeRepository.findTopByUserOrderByCreatedAtDesc(user).orElse(null);
+        if (resetCode == null) return false;
+        if (!isValidResetCode(resetCode, code)) {
+            recordFailedAttempt(resetCode);
+            return false;
         }
 
         user.setPassword(hashPassword(normalizedPassword));
         resetCode.setUsed(true);
+        return true;
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isValidResetCode(PasswordResetCode resetCode, String code) {
+        String normalizedCode = code == null ? "" : code.trim();
+        return !resetCode.isUsed()
+                && resetCode.getFailedAttempts() < RESET_CODE_MAX_ATTEMPTS
+                && resetCode.getExpiresAt().isAfter(Instant.now())
+                && normalizedCode.matches("\\d{6}")
+                && matches(normalizedCode, resetCode.getHashedCode());
+    }
+
+    private void recordFailedAttempt(PasswordResetCode resetCode) {
+        if (!resetCode.isUsed() && resetCode.getExpiresAt().isAfter(Instant.now())) {
+            resetCode.setFailedAttempts(resetCode.getFailedAttempts() + 1);
+            if (resetCode.getFailedAttempts() >= RESET_CODE_MAX_ATTEMPTS) resetCode.setUsed(true);
+            passwordResetCodeRepository.save(resetCode);
+        }
     }
 
     @Transactional

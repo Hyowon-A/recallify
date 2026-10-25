@@ -18,6 +18,9 @@ import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,6 +28,7 @@ import java.util.Map;
 @RestController
 @RequestMapping(path = "api/user")
 public class UserController {
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
     private final UserService userService;
 
@@ -151,44 +155,50 @@ public class UserController {
     }
 
     @PostMapping("/sendResetCode")
-    public ResponseEntity<?> sendResetCode(@RequestBody String email) {
+    public ResponseEntity<?> sendResetCode(@RequestBody String email, HttpServletRequest request) {
         try {
-            userService.sendResetCode(email);
-            return ResponseEntity.ok().body(Map.of("success", "Reset code sent to " + email));
+            userService.sendResetCode(email, request.getRemoteAddr());
         } catch (Exception e) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
+            // Keep account existence and mail delivery status private.
+            log.warn("Password reset request could not be completed", e);
         }
+        return ResponseEntity.ok(Map.of("success", "If an account exists, a reset code has been sent."));
     }
 
     @PostMapping("/verifyResetCode")
-    public ResponseEntity<?> verifyResetCode(@RequestBody VerifyResetCodeRequest verifyResetCodeRequest) {
+    public ResponseEntity<?> verifyResetCode(@RequestBody VerifyResetCodeRequest verifyResetCodeRequest, HttpServletRequest request) {
         try {
-            userService.verifyResetCode(verifyResetCodeRequest.email(), verifyResetCodeRequest.code());
-            return ResponseEntity.ok().build();
+            if (userService.verifyResetCode(verifyResetCodeRequest.email(), verifyResetCodeRequest.code(), request.getRemoteAddr())) {
+                return ResponseEntity.ok().build();
+            }
         } catch (Exception e) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
+            // Use the same response for unknown accounts, wrong codes and rate limits.
+            log.error("Password reset code verification failed", e);
         }
+        return invalidResetCode();
     }
 
     @PutMapping("/resetPassword")
     public ResponseEntity<?> resetPassword(
-            @RequestBody ResetPasswordRequest resetPasswordRequest) {
+            @RequestBody ResetPasswordRequest resetPasswordRequest, HttpServletRequest request) {
         try {
-            userService.resetPassword(
+            if (userService.resetPassword(
                     resetPasswordRequest.email(),
                     resetPasswordRequest.code(),
-                    resetPasswordRequest.newPassword());
-
-            return ResponseEntity.ok().build();
+                    resetPasswordRequest.newPassword(), request.getRemoteAddr())) {
+                return ResponseEntity.ok().build();
+            }
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
-            return  ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
+            // Do not reveal whether the account or code exists.
+            log.error("Password reset failed", e);
         }
+        return invalidResetCode();
+    }
+
+    private ResponseEntity<?> invalidResetCode() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Invalid or expired code"));
     }
 
     @PostMapping("/refresh")

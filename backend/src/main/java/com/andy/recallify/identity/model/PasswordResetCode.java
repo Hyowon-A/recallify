@@ -26,6 +26,9 @@ public class PasswordResetCode {
     @Column(name = "used", nullable = false)
     private boolean used = false;
 
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -64,6 +67,14 @@ public class PasswordResetCode {
 
     public void setUsed(boolean used) {
         this.used = used;
+    }
+
+    public int getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public void setFailedAttempts(int failedAttempts) {
+        this.failedAttempts = failedAttempts;
     }
 
     public Timestamp getCreatedAt() {

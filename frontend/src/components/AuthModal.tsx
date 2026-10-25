@@ -282,13 +282,7 @@ export default function AuthModal({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        // Common backend responses: 404 if not found (avoid leaking), generic error otherwise
-        if (res.status === 404) {
-          // For security, still show "sent" to avoid account enumeration
-          setForgotStatus("sent");
-        } else {
-          setForgotError(data?.error || "Failed to send reset email. Please try again.");
-        }
+        setForgotError(data?.error || "Failed to send reset email. Please try again.");
         return;
       }
 
@@ -360,7 +354,7 @@ export default function AuthModal({
         headers: {
           "Content-Type": "application/json",
           },
-        body: JSON.stringify({email: forgotEmail.trim(), newPassword: newPassword.trim()}),
+        body: JSON.stringify({ email: forgotEmail.trim(), code: resetCode, newPassword: newPassword.trim() }),
       });
 
       const data = await res.json().catch(() => ({}));
