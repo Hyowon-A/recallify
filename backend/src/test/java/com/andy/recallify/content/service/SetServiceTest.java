@@ -452,6 +452,35 @@ class SetServiceTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
     }
 
+    @Test
+    void copySetRejectsPrivateSourceOwnedByAnotherUser() {
+        Set privateSet = set(1L, userWithId(1L), null);
+        privateSet.setPublic(false);
+        when(setRepository.findById(1L)).thenReturn(Optional.of(privateSet));
+        when(identityUserLookup.requireIdByEmail("other@x")).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.copySet(1L, 2L, "other@x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
+        verify(setRepository, never()).save(any(Set.class));
+    }
+
+    @Test
+    void copySetAllowsPublicSourceOwnedByAnotherUser() {
+        User owner = userWithId(1L);
+        Set publicSet = set(1L, owner, null);
+        publicSet.setPublic(true);
+        when(setRepository.findById(1L)).thenReturn(Optional.of(publicSet));
+        when(identityUserLookup.requireIdByEmail("other@x")).thenReturn(2L);
+        when(folderRepository.findByIdAndUserId(2L, 2L)).thenReturn(Optional.of(folder(2L, userWithId(2L))));
+        when(setRepository.save(any(Set.class))).thenAnswer(invocation -> {
+            Set copy = invocation.getArgument(0);
+            ReflectionTestUtils.setField(copy, "id", 3L);
+            return copy;
+        });
+
+        assertThat(service.copySet(1L, 2L, "other@x")).isEqualTo(3L);
+    }
+
     private void stubCopySet(User user, Set source) {
         when(setRepository.findById(1L)).thenReturn(Optional.of(source));
         when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user.getId());

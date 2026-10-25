@@ -38,6 +38,7 @@ class ScoreServiceTest {
         assertThat(captor.getValue().getUserId()).isEqualTo(42L);
         assertThat(captor.getValue().getScore()).isEqualTo(8);
         assertThat(captor.getValue().getTakenAt()).isNotNull();
+        verify(contentSetLookup).requireOwner(4L, "user@example.com");
     }
 
     @Test
@@ -50,10 +51,10 @@ class ScoreServiceTest {
     }
 
     @Test
-    void storeRejectsMissingSet() {
-        doThrow(new IllegalArgumentException("Set not found")).when(contentSetLookup).requireExists(4L);
+    void storeRejectsNonOwner() {
+        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(4L, "user@example.com");
         assertThatThrownBy(() -> scoreService.store(new ScoreDto(4L, 8), "user@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
+                .isInstanceOf(SecurityException.class).hasMessage("Forbidden");
         verifyNoInteractions(identityUserLookup, scoreRepository);
     }
 
@@ -62,6 +63,7 @@ class ScoreServiceTest {
         List<McqScore> scores = List.of(new McqScore(), new McqScore());
         when(scoreRepository.findAllBySetId(4L)).thenReturn(scores);
 
-        assertThat(scoreService.getScoresById(4L)).isSameAs(scores);
+        assertThat(scoreService.getScoresById(4L, "user@example.com")).isSameAs(scores);
+        verify(contentSetLookup).requireOwnerOrPublic(4L, "user@example.com");
     }
 }

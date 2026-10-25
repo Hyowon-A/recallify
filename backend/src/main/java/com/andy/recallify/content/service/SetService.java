@@ -137,6 +137,9 @@ public class SetService {
     public Long copySet(Long sourceSetId, Long folderId, String email) {
         Set sourceSet = setRepository.findById(sourceSetId)
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+        if (!sourceSet.isPublic() && !isOwner(sourceSet, email)) {
+            throw new IllegalArgumentException("Set not found");
+        }
 
         Long userId = requireUserId(email);
         Folder folder = resolveOwnedFolder(userId, folderId);

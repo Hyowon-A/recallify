@@ -29,15 +29,17 @@ public class ScoreController {
         try {
             scoreService.store(dto, email);
             return ResponseEntity.ok().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }
     }
 
     @GetMapping("get/{setId}")
-    public ResponseEntity<?> getScore(@PathVariable("setId") Long setId) {
+    public ResponseEntity<?> getScore(@PathVariable("setId") Long setId, @AuthenticationPrincipal String email) {
         try {
-            List<McqScore> scores = scoreService.getScoresById(setId);
+            List<McqScore> scores = scoreService.getScoresById(setId, email);
             List<Map<String, Serializable>> result = scores.stream()
                     .map(s -> Map.<String, Serializable>of(
                             "score", s.getScore(),
@@ -45,6 +47,8 @@ public class ScoreController {
                     ))
                     .toList();
             return ResponseEntity.ok(result);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }

@@ -1,6 +1,7 @@
 package com.andy.recallify.content.service;
 
 import com.andy.recallify.content.dto.McqDto;
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.model.Mcq;
 import com.andy.recallify.content.model.Set;
 import com.andy.recallify.content.repository.McqRepository;
@@ -32,6 +33,7 @@ class McqServiceTest {
     @Mock private GenerationApi generationApi;
     @Mock private McqParser mcqParser;
     @Mock private StudyProgressApi studyProgressApi;
+    @Mock private ContentSetLookupApi contentSetLookup;
     @InjectMocks private McqService service;
 
     @Test
@@ -45,7 +47,7 @@ class McqServiceTest {
         when(mcqParser.parse("json", set)).thenReturn(List.of(mcq));
         when(mcqRepository.saveAll(List.of(mcq))).thenReturn(List.of(mcq));
 
-        service.generateAndSaveMcqsFromPdf(3L, file, 2L, "easy");
+        service.generateAndSaveMcqsFromPdf(3L, file, 2L, "easy", "owner@example.com");
 
         verify(studyProgressApi).initialize(StudyKind.MCQ, List.of(11L));
     }
@@ -53,8 +55,17 @@ class McqServiceTest {
     @Test
     void generationRejectsMissingSetBeforeCallingOtherContexts() {
         when(setRepository.findById(3L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.generateAndSaveMcqsFromPdf(3L, null, 2L, "easy"))
+        assertThatThrownBy(() -> service.generateAndSaveMcqsFromPdf(3L, null, 2L, "easy", "owner@example.com"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
+        verifyNoInteractions(generationApi, studyProgressApi);
+    }
+
+    @Test
+    void generationRejectsNonOwnerBeforeCallingGenerationApi() throws Exception {
+        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, "viewer@example.com");
+
+        assertThatThrownBy(() -> service.generateAndSaveMcqsFromPdf(3L, null, 2L, "easy", "viewer@example.com"))
+                .isInstanceOf(SecurityException.class);
         verifyNoInteractions(generationApi, studyProgressApi);
     }
 
@@ -65,7 +76,8 @@ class McqServiceTest {
         when(studyProgressApi.progress(StudyKind.MCQ, List.of(11L)))
                 .thenReturn(Map.of(11L, new StudyItemProgress(10, 2.5f, 0, "newC")));
 
-        List<McqDto> result = service.getMcqs(3L);
+        List<McqDto> result = service.getMcqs(3L, "viewer@example.com");
+        verify(contentSetLookup).requireOwnerOrPublic(3L, "viewer@example.com");
 
         assertThat(result).singleElement().satisfies(dto -> {
             assertThat(dto.srsType()).isEqualTo("newC");
@@ -73,6 +85,20 @@ class McqServiceTest {
             assertThat(dto.options()).filteredOn(option -> option.correct()).singleElement()
                     .extracting(option -> option.id()).isEqualTo("A");
         });
+    }
+
+    @Test
+    void reviewChecksOwnershipOfTheMcqsSetBeforeUpdatingProgress() {
+        Set set = new Set();
+        ReflectionTestUtils.setField(set, "id", 3L);
+        Mcq mcq = mcq(11L, 1);
+        mcq.setSet(set);
+        when(mcqRepository.findById(11L)).thenReturn(Optional.of(mcq));
+        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, "viewer@example.com");
+
+        assertThatThrownBy(() -> service.updateMcqSRS(11L, 3, "viewer@example.com"))
+                .isInstanceOf(SecurityException.class);
+        verifyNoInteractions(studyProgressApi);
     }
 
     private static Mcq mcq(long id, int answer) {
