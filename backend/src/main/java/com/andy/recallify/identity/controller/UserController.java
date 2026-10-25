@@ -2,6 +2,7 @@ package com.andy.recallify.identity.controller;
 
 import com.andy.recallify.identity.service.UserService;
 import com.andy.recallify.identity.dto.LoginRequest;
+import com.andy.recallify.identity.dto.RegisterRequest;
 import com.andy.recallify.identity.dto.ResetPasswordRequest;
 import com.andy.recallify.identity.dto.UpdateUserRequest;
 import com.andy.recallify.identity.dto.VerifyResetCodeRequest;
@@ -41,8 +42,12 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> addNewUser(@RequestBody User user) {
+    public ResponseEntity<?> addNewUser(@RequestBody RegisterRequest request) {
         try {
+            User user = new User();
+            user.setName(request.name());
+            user.setEmail(request.email());
+            user.setPassword(request.password());
             User registered = userService.addNewUser(user);
             String accessToken = jwtUtil.generateAccessToken(registered.getEmail());
             String refreshToken = jwtUtil.generateRefreshToken(registered.getEmail());
