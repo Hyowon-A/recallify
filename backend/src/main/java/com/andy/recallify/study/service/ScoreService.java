@@ -24,7 +24,7 @@ public class ScoreService {
     }
 
     public void store(ScoreDto dto, String email) {
-        contentSetLookup.requireExists(dto.setId());
+        contentSetLookup.requireOwner(dto.setId(), email);
         Long userId = identityUserLookup.requireIdByEmail(email);
 
         McqScore score = new McqScore();
@@ -36,7 +36,8 @@ public class ScoreService {
         scoreRepository.save(score);
     }
 
-    public List<McqScore> getScoresById(Long setId) {
+    public List<McqScore> getScoresById(Long setId, String email) {
+        contentSetLookup.requireOwnerOrPublic(setId, email);
         return scoreRepository.findAllBySetId(setId);
     }
 }

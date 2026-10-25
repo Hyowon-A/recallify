@@ -1,5 +1,6 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.generation.api.GenerationApi;
 import com.andy.recallify.content.dto.FlashcardDto;
 import com.andy.recallify.study.api.StudyItemProgress;
@@ -11,6 +12,7 @@ import com.andy.recallify.content.repository.FlashcardRepository;
 import com.andy.recallify.content.repository.SetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -24,17 +26,20 @@ public class FlashcardService {
     private final GenerationApi generationApi;
     private final FlashcardParser flashcardParser;
     private final StudyProgressApi studyProgressApi;
+    private final ContentSetLookupApi contentSetLookup;
 
     @Autowired
-    public FlashcardService(FlashcardRepository flashcardRepository, SetRepository setRepository, GenerationApi generationApi, FlashcardParser flashcardParser, StudyProgressApi studyProgressApi) {
+    public FlashcardService(FlashcardRepository flashcardRepository, SetRepository setRepository, GenerationApi generationApi, FlashcardParser flashcardParser, StudyProgressApi studyProgressApi, ContentSetLookupApi contentSetLookup) {
         this.flashcardRepository = flashcardRepository;
         this.setRepository = setRepository;
         this.generationApi = generationApi;
         this.flashcardParser = flashcardParser;
         this.studyProgressApi = studyProgressApi;
+        this.contentSetLookup = contentSetLookup;
     }
 
-    public void generateAndSaveFlashcardsFromPdf(Long setId, MultipartFile file, Long count, String level) throws Exception {
+    public void generateAndSaveFlashcardsFromPdf(Long setId, MultipartFile file, Long count, String level, String email) throws Exception {
+        contentSetLookup.requireOwner(setId, email);
         Set set = setRepository.findById(setId)
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
 
@@ -47,7 +52,8 @@ public class FlashcardService {
         studyProgressApi.initialize(StudyKind.FLASHCARD, flashcardRepository.saveAll(flashcards).stream().map(Flashcard::getId).toList());
     }
 
-    public List<FlashcardDto> getFlashcards(Long setId) {
+    public List<FlashcardDto> getFlashcards(Long setId, String email) {
+        contentSetLookup.requireOwnerOrPublic(setId, email);
         List<Flashcard> flashcards = flashcardRepository.findBySetId(setId);
         Map<Long, StudyItemProgress> progress = studyProgressApi.progress(StudyKind.FLASHCARD, flashcards.stream().map(Flashcard::getId).toList());
         return flashcards.stream()
@@ -63,7 +69,11 @@ public class FlashcardService {
                                 flashcardSRS.state());
     }
 
-    public void updateFlashcardSRS(Long flashcardId, int grade) {
+    @Transactional
+    public void updateFlashcardSRS(Long flashcardId, int grade, String email) {
+        Flashcard flashcard = flashcardRepository.findById(flashcardId)
+                .orElseThrow(() -> new IllegalArgumentException("Flashcard not found"));
+        contentSetLookup.requireOwner(flashcard.getSet().getId(), email);
         studyProgressApi.review(StudyKind.FLASHCARD, flashcardId, grade);
     }
 }

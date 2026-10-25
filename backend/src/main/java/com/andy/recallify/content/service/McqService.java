@@ -1,5 +1,6 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.generation.api.GenerationApi;
 import com.andy.recallify.study.api.StudyItemProgress;
 import com.andy.recallify.study.api.StudyKind;
@@ -12,6 +13,7 @@ import com.andy.recallify.content.repository.McqRepository;
 import com.andy.recallify.content.repository.SetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -25,17 +27,20 @@ public class McqService {
     private final GenerationApi generationApi;
     private final McqParser mcqParser;
     private final StudyProgressApi studyProgressApi;
+    private final ContentSetLookupApi contentSetLookup;
 
     @Autowired
-    public McqService(McqRepository mcqRepository, SetRepository setRepository, GenerationApi generationApi, McqParser mcqParser, StudyProgressApi studyProgressApi) {
+    public McqService(McqRepository mcqRepository, SetRepository setRepository, GenerationApi generationApi, McqParser mcqParser, StudyProgressApi studyProgressApi, ContentSetLookupApi contentSetLookup) {
         this.mcqRepository = mcqRepository;
         this.setRepository = setRepository;
         this.generationApi = generationApi;
         this.mcqParser = mcqParser;
         this.studyProgressApi = studyProgressApi;
+        this.contentSetLookup = contentSetLookup;
     }
 
-    public void generateAndSaveMcqsFromPdf(Long mcqSetId, MultipartFile file, Long count, String level) throws Exception {
+    public void generateAndSaveMcqsFromPdf(Long mcqSetId, MultipartFile file, Long count, String level, String email) throws Exception {
+        contentSetLookup.requireOwner(mcqSetId, email);
         Set set = setRepository.findById(mcqSetId)
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
 
@@ -48,7 +53,8 @@ public class McqService {
         studyProgressApi.initialize(StudyKind.MCQ, mcqRepository.saveAll(mcqs).stream().map(Mcq::getId).toList());
     }
 
-    public List<McqDto> getMcqs(Long setId) {
+    public List<McqDto> getMcqs(Long setId, String email) {
+        contentSetLookup.requireOwnerOrPublic(setId, email);
         List<Mcq> mcqs = mcqRepository.findBySetId(setId);
         Map<Long, StudyItemProgress> progress = studyProgressApi.progress(StudyKind.MCQ, mcqs.stream().map(Mcq::getId).toList());
         return mcqs.stream()
@@ -71,7 +77,11 @@ public class McqService {
                             mcqSRS.intervalHours(), mcqSRS.ef(), mcqSRS.repetitions(), mcqSRS.state());
     }
 
-    public void updateMcqSRS(Long mcqId, int grade) {
+    @Transactional
+    public void updateMcqSRS(Long mcqId, int grade, String email) {
+        Mcq mcq = mcqRepository.findById(mcqId)
+                .orElseThrow(() -> new IllegalArgumentException("MCQ not found"));
+        contentSetLookup.requireOwner(mcq.getSet().getId(), email);
         studyProgressApi.review(StudyKind.MCQ, mcqId, grade);
     }
 }
