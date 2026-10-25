@@ -38,6 +38,7 @@ export default function CreateMCQs() {
   const [count, setCount] = useState(10);
 
   const [loading, setLoading] = useState(false);
+  const [generationError, setGenerationError] = useState(false);
   const [isPublic, setIsPublic] = useState(false);
 
   const [level, setLevel] = useState<"easy" | "normal" | "hard">("normal");
@@ -77,61 +78,78 @@ export default function CreateMCQs() {
     }
 
     setLoading(true);
+    setGenerationError(false);
 
-    // 1) Create the set
-    const createRes = await fetchWithAuth(`${API_BASE_URL}/set/create`, {
-      method: "POST",
-      body: JSON.stringify({
-        title: deckTitle,
-        isPublic: isPublic,
-        count: count,
-        ...(folderId ? { folderId: Number(folderId) } : {}),
-      }),
-    });
-
-    if (!createRes.ok) {
-      const msg = await createRes.text();
-      throw new Error(`Create set failed: ${msg}`);
-    }
-
-    const { id: setId } = await createRes.json();
-
-    // 2) Generate MCQs for that set
-    const form = new FormData();
-    form.append("setId", String(setId));
-    form.append("count", String(count));
-    form.append("level", String(level));
-    if (file) form.append("file", file);
-    if (paste && paste.trim()) form.append("text", paste.trim());
-
-    const genUrl =
-      deckType === "MCQ"
-        ? `${API_BASE_URL}/mcq/generate-from-pdf`
-        : `${API_BASE_URL}/flashcard/generate-from-pdf`;
-
-    const genRes = await fetchWithAuth(genUrl, {
-      method: "POST",
-      body: form,
-    });
-
-    if (!genRes.ok) throw new Error(await genRes.text());
-
-    if (!genRes.ok) {
-      const msg = await genRes.text();
-      throw new Error(`Generate MCQs failed: ${msg}`);
-    }
-
-    const data = await genRes.json();
-
-    if (folderPublicId) {
-      navigate(`/folders/${folderPublicId}`, {
-        state: folder,
+    let setId: string | number | undefined;
+    let generationSucceeded = false;
+    try {
+      const createRes = await fetchWithAuth(`${API_BASE_URL}/set/create`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: deckTitle,
+          isPublic: isPublic,
+          count: count,
+          ...(folderId ? { folderId: Number(folderId) } : {}),
+        }),
       });
-    } else {
-      navigate("/dashboard");
-    }
 
-    return { setId, mcqs: data.mcqs ?? data };
+      if (!createRes.ok) {
+        throw new Error(`Create set failed: ${await createRes.text()}`);
+      }
+
+      ({ id: setId } = await createRes.json());
+      const form = new FormData();
+      form.append("setId", String(setId));
+      form.append("count", String(count));
+      form.append("level", String(level));
+      if (file) form.append("file", file);
+      if (paste && paste.trim()) form.append("text", paste.trim());
+
+      const genUrl =
+        deckType === "MCQ"
+          ? `${API_BASE_URL}/mcq/generate-from-pdf`
+          : `${API_BASE_URL}/flashcard/generate-from-pdf`;
+
+      const genRes = await fetchWithAuth(genUrl, {
+        method: "POST",
+        body: form,
+      });
+
+      if (!genRes.ok) {
+        throw new Error(await genRes.text() || `Generation failed (${genRes.status})`);
+      }
+      generationSucceeded = true;
+
+      if (folderPublicId) {
+        navigate(`/folders/${folderPublicId}`, {
+          state: folder,
+        });
+      } else {
+        navigate("/dashboard");
+      }
+    } catch (error) {
+      console.error("Deck generation failed", error);
+      if (setId !== undefined && !generationSucceeded) {
+        try {
+          const deleteRes = await fetchWithAuth(
+            `${API_BASE_URL}/set/delete/${setId}`,
+            { method: "DELETE" },
+          );
+          if (!deleteRes.ok) {
+            console.error("Failed to delete incomplete set", {
+              setId,
+              status: deleteRes.status,
+              response: await deleteRes.text(),
+            });
+          }
+        } catch (cleanupError) {
+          console.error("Failed to delete incomplete set", cleanupError);
+        }
+      }
+      setGenerationError(true);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -342,6 +360,12 @@ export default function CreateMCQs() {
             </button>
           </div>
         </div>
+
+        {generationError && (
+          <p role="alert" className="mt-5 text-sm font-medium text-red-700">
+            {t("create.generate.failed")}
+          </p>
+        )}
 
         {loading && (
           <div className="mt-5 flex items-center gap-3 text-sm text-slate-600">
