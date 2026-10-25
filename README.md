@@ -12,7 +12,7 @@ Recallify/
 
 ## Stack
 
-- Backend: Java 17, Spring Boot 3.5, Spring Security, Spring Data JPA, PostgreSQL, Apache PDFBox, Apache Lucene
+- Backend: Java 25, Spring Boot 3.5, Spring Security, Spring Data JPA, PostgreSQL, Apache PDFBox, Apache Lucene
 - Frontend: React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS
 - AI generation: Google Gemini API
 

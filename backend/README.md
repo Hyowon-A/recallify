@@ -4,7 +4,7 @@ Spring Boot REST API for Recallify. It handles authentication, folders, folder-o
 
 ## Stack
 
-- Java 17
+- Java 25
 - Spring Boot 3.5
 - Spring Web
 - Spring Security with JWT
@@ -31,7 +31,7 @@ backend/
   src/main/resources/
     application.yml
   docker-compose.yml  local API and PostgreSQL
-  Dockerfile  Java 17 build and non-root runtime, used locally and in production
+  Dockerfile  Java 25 build and non-root runtime, used locally and in production
 ```
 
 ## Architecture
@@ -59,7 +59,7 @@ For local development, install Docker with Docker Compose. Compose provides Java
 
 For running outside Docker:
 
-- Java 17
+- Java 25
 - PostgreSQL database
 - Gemini API key
 - SMTP account for password reset email
@@ -143,7 +143,7 @@ From `backend/`, run `make test` for the unit and integration test suite. Run `m
 
 ## GitHub CI
 
-`.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It runs unit and integration tests and packages the app with Java 17, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
+`.github/workflows/backend-ci.yml` at the repository root runs on pushes and pull requests affecting the backend, and can also be started manually. It runs unit and integration tests and packages the app with Java 25, scans runtime dependencies with OSV-Scanner, validates both Compose files using dummy credentials, and builds the shared Docker image. It requires no GitHub secrets and does not publish or deploy the image.
 
 ## Pre-commit
 
