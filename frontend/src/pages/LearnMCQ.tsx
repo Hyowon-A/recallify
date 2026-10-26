@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import FinalResultModal from "../components/FinalResultModal";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError } from "../error";
+import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 
 type Option = { id: string; option: string; correct?: boolean; explanation?: string,};
 type Question = { id: string; question: string; options: Option[]; explanation?: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
@@ -260,55 +262,48 @@ export default function LearnMCQ() {
   }
 
   const base =
-    "w-full text-left rounded-2xl border px-5 py-8 md:py-10 transition";
+    "flex w-full items-center justify-between gap-3 rounded-xl border px-5 py-4 text-left text-base font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
   const styleFor = (id: string) => {
     if (!revealed)
       return selected === id
-        ? `${base} border-emerald-500 bg-emerald-50`
-        : `${base} border-gray-200 hover:bg-gray-50`;
-    if (id === correctId) return `${base} border-emerald-500 bg-emerald-50`;
+        ? `${base} border-emerald-400 bg-emerald-50 text-emerald-900`
+        : `${base} border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50`;
+    if (id === correctId) return `${base} border-emerald-400 bg-emerald-50 text-emerald-900`;
     if (id === selected && id !== correctId)
-      return `${base} border-red-400 bg-red-50`;
-    return `${base} border-gray-200 opacity-70`;
+      return `${base} border-rose-300 bg-rose-50 text-rose-900`;
+    return `${base} border-slate-200 text-slate-500`;
   };
 
   // --- Render
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle="Loading…" setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-gray-100 p-6 md:p-8">
-          <div className="mb-4 h-6 w-2/3 animate-pulse rounded bg-gray-200" />
-          <SkeletonOptions />
-        </div>
+        <SkeletonGrid count={2} />
       </div>
     );
   }
 
   if (err) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle="Error" setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-red-50 p-6 text-red-700">
-          {err}
-        </div>
+        <ErrorState message={err} />
       </div>
     );
   }
 
   if (!questions || questions.length === 0 || !q) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle={deckTitle || "MCQ Deck"} setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-white p-6 text-gray-600">
-          No questions found for this deck.
-        </div>
+        <EmptyState title="No questions found for this deck." />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-6">
+    <div className="mx-auto w-full">
       <Header
         deckTitle={deckTitle || "MCQ Deck"}
         setId={setId || ""}
@@ -324,20 +319,27 @@ export default function LearnMCQ() {
         open={showResults}
       />
 
-      <div className="rounded-2xl border bg-gray-100 p-6 md:p-8">
-        <h2 className="mb-6 text-xl md:text-2xl font-semibold">
+      <div className="surface-card rounded-2xl p-6 md:p-8">
+        <h2 className="mb-6 text-xl font-bold text-slate-950 md:text-2xl">
           Q{index + 1}. {q.question}
         </h2>
 
-        <div className="grid gap-4 md:gap-6 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {q.options.map((o) => (
             <button
               key={o.id}
               className={styleFor(o.id)}
+              type="button"
               onClick={() => setSelected(o.id)}
               disabled={revealed}
             >
-              <span className="mr-3 font-semibold">{o.id}.</span> {o.option}
+              <span>
+                <span className="mr-3 font-bold">{o.id}.</span> {o.option}
+              </span>
+              {revealed && o.id === correctId && <Check aria-hidden className="h-4 w-4 shrink-0" />}
+              {revealed && o.id === selected && o.id !== correctId && (
+                <X aria-hidden className="h-4 w-4 shrink-0" />
+              )}
             </button>
           ))}
         </div>
@@ -345,13 +347,10 @@ export default function LearnMCQ() {
         <div className="mt-6 flex items-center justify-end gap-3">
           {!revealed && (
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={!selected}
-              className={`rounded-lg px-5 py-2 font-semibold text-white ${
-                selected
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-emerald-300 cursor-not-allowed"
-              }`}
+              className="btn-primary"
             >
               {(t("study.submit"))}
             </button>
@@ -361,26 +360,32 @@ export default function LearnMCQ() {
         {revealed && q && (
           <div className="mt-4 space-y-3">
             {/* Correct answer explanation */}
-            <div className="rounded-lg border border-emerald-200 bg-white p-4 text-sm">
-              <div className="font-semibold text-emerald-700 mb-1">✅ Correct Answer</div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-800">
+              <div className="mb-1 flex items-center gap-2 font-bold text-emerald-800">
+                <Check aria-hidden className="h-4 w-4" />
+                Correct Answer
+              </div>
               <div>
                 <span className="font-semibold">{q.options.find(o => o.correct)?.id}.</span>{" "}
                 {q.options.find(o => o.correct)?.option}
               </div>
-              <div className="text-emerald-800 mt-2">
+              <div className="mt-2 text-emerald-900">
                 {q.options.find(o => o.correct)?.explanation || q.explanation || "This is the correct choice."}
               </div>
             </div>
 
             {/* Wrong choice explanation (only if user picked incorrectly) */}
             {selected && selected !== correctId && (
-              <div className="rounded-lg border border-red-200 bg-white p-4 text-sm">
-                <div className="font-semibold text-red-700 mb-1">❌ Your Answer</div>
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-slate-800">
+                <div className="mb-1 flex items-center gap-2 font-bold text-rose-800">
+                  <X aria-hidden className="h-4 w-4" />
+                  Your Answer
+                </div>
                 <div>
                   <span className="font-semibold">{q.options.find(o => o.id === selected)?.id}.</span>{" "}
                   {q.options.find(o => o.id === selected)?.option}
                 </div>
-                <div className="text-red-800 mt-2">
+                <div className="mt-2 text-rose-900">
                   {q.options.find(o => o.id === selected)?.explanation || "This option is incorrect."}
                 </div>
               </div>
@@ -389,14 +394,15 @@ export default function LearnMCQ() {
         )}
 
         {revealed && gradeButtons.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 grid grid-cols-2 gap-2">
             {gradeButtons.map((btn) => (
               <button
                 key={btn.grade}
+                type="button"
                 onClick={() => handleGrade(btn.grade)}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-white font-semibold hover:bg-emerald-700"
+                className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
-                {btn.label} <span className="ml-2 text-sm text-emerald-200">({btn.intervalText})</span>
+                {btn.label} <span className="ml-1 text-xs font-medium text-slate-500">({btn.intervalText})</span>
               </button>
             ))}
           </div>
@@ -422,41 +428,38 @@ function Header({
   const { t } = useTranslation();
   return (
     <>
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to={`/sets/${setId}`} className="text-sm text-emerald-700 hover:underline">
-            {(t("set.backButton"))}
-          </Link>
-          <div>
-            <h1 className="text-2xl font-semibold">{deckTitle}</h1>
-            <p className="text-sm text-gray-500">
-              {total > 0 ? `${total} questions` : "—"}
-            </p>
-          </div>
+      <div className="mb-4 flex items-center gap-3">
+        <Link
+          to={`/sets/${setId}`}
+          className="btn-ghost shrink-0 !px-4"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4" />
+          {(t("set.backButton"))}
+        </Link>
+        <div className="min-w-0">
+          <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
+          <p className="text-sm text-slate-500">{total > 0 ? `${total} questions` : "—"}</p>
         </div>
       </div>
 
-      <div className="mb-3 flex items-center gap-3">
-        <div className="h-2 w-full rounded-full bg-gray-200">
+      <div className="mb-5 flex items-center gap-3">
+        <div
+          role="progressbar"
+          aria-label={deckTitle}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={index}
+          className="h-2 w-full rounded-full bg-slate-200"
+        >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all"
+            className="h-full rounded-full bg-emerald-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="w-24 text-right text-sm text-gray-600">
+        <div className="w-24 text-right text-sm font-semibold text-slate-600">
           {total > 0 ? `${index} / ${total}` : ""}
         </div>
       </div>
     </>
-  );
-}
-
-function SkeletonOptions() {
-  return (
-    <div className="grid gap-4 md:gap-6 md:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="h-20 animate-pulse rounded-2xl bg-gray-200" />
-      ))}
-    </div>
   );
 }

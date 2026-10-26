@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import FinalResultModal from "../components/FinalResultModal";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError } from "../error";
+import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 
 type Flashcard = { id: string; front: string; back: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
 type ApiFlashcard = { id?: string | number; front?: string; back?: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
@@ -208,36 +210,33 @@ export default function LearnFlashcard() {
   // --- render states
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle="Loading…" setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-gray-100 p-6 md:p-8">
-          <div className="mb-4 h-6 w-2/3 animate-pulse rounded bg-gray-200" />
-          <SkeletonCard />
-        </div>
+        <SkeletonGrid count={2} />
       </div>
     );
   }
 
   if (err) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle="Error" setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-red-50 p-6 text-red-700">{err}</div>
+        <ErrorState message={err} />
       </div>
     );
   }
 
   if (!cards || cards.length === 0 || !card) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-6">
+      <div className="mx-auto w-full">
         <Header deckTitle={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
-        <div className="rounded-2xl border bg-white p-6 text-gray-600">No cards found for this deck.</div>
+        <EmptyState title="No cards found for this deck." />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-6">
+    <div className="mx-auto w-full">
       <Header
         deckTitle={deckTitle}
         setId={setId || ""}
@@ -253,39 +252,43 @@ export default function LearnFlashcard() {
         open={showResults}
       />
 
-      <div className="rounded-2xl border bg-gray-100 p-6 md:p-8">
-        <h2 className="mb-4 text-xl md:text-2xl font-semibold">{(t("set.card"))} {index + 1}</h2>
+      <div className="surface-card rounded-2xl p-6 md:p-8">
+        <h2 className="mb-4 text-xl font-bold text-slate-950 md:text-2xl">{(t("set.card"))} {index + 1}</h2>
 
         {/* card body */}
-        <div className="rounded-2xl bg-white border p-6 md:p-10 min-h-[160px] space-y-4">
-          <div className="text-lg font-semibold whitespace-pre-wrap">{card.front}</div>
+        <div className="min-h-[160px] space-y-4 rounded-xl border border-slate-200 bg-white p-6 md:p-10">
+          <div className="whitespace-pre-wrap text-lg font-bold text-slate-900">{card.front}</div>
           {revealed && (
-            <div className="text-lg text-gray-700 whitespace-pre-wrap border-t pt-4">{card.back}</div>
+            <div className="whitespace-pre-wrap rounded-xl bg-emerald-50 px-4 py-3 text-lg font-medium text-emerald-900">{card.back}</div>
           )}
         </div>
 
         {/* controls */}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+        <div className="mt-6">
           {!revealed ? (
+            <div className="flex justify-end">
             <button
+              type="button"
               onClick={handleFlip}
-              className="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700"
+              className="btn-primary"
             >
               {(t("study.answer"))}
             </button>
+            </div>
           ) : (
-            <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {gradeButtons.map((btn) => (
                 <button
                   key={btn.grade}
+                  type="button"
                   onClick={() => handleGrade(btn.grade)}
-                  className="rounded-lg bg-gray-100 hover:bg-gray-200 px-4 py-2 border text-sm"
+                  className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                   title={`Grade ${btn.grade}`}
                 >
-                  {btn.label} <span className="text-gray-500">({btn.intervalText})</span>
+                  {btn.label} <span className="ml-1 text-xs font-medium text-slate-500">({btn.intervalText})</span>
                 </button>
               ))}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -310,35 +313,38 @@ function Header({
   const { t } = useTranslation();
   return (
     <>
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to={`/sets/${setId}`} className="text-sm text-emerald-700 hover:underline">
-            {(t("set.backButton"))}
-          </Link>
-          <div>
-            <h1 className="text-2xl font-semibold">{deckTitle}</h1>
-            <p className="text-sm text-gray-500">{total > 0 ? `${total} cards` : "—"}</p>
-          </div>
+      <div className="mb-4 flex items-center gap-3">
+        <Link
+          to={`/sets/${setId}`}
+          className="btn-ghost shrink-0 !px-4"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4" />
+          {(t("set.backButton"))}
+        </Link>
+        <div className="min-w-0">
+          <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
+          <p className="text-sm text-slate-500">{total > 0 ? `${total} cards` : "—"}</p>
         </div>
       </div>
 
-      <div className="mb-3 flex items-center gap-3">
-        <div className="h-2 w-full rounded-full bg-gray-200">
+      <div className="mb-5 flex items-center gap-3">
+        <div
+          role="progressbar"
+          aria-label={deckTitle}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={index}
+          className="h-2 w-full rounded-full bg-slate-200"
+        >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all"
+            className="h-full rounded-full bg-emerald-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="w-24 text-right text-sm text-gray-600">
+        <div className="w-24 text-right text-sm font-semibold text-slate-600">
           {total > 0 ? `${index} / ${total}` : ""}
         </div>
       </div>
     </>
-  );
-}
-
-function SkeletonCard() {
-  return (
-    <div className="h-40 md:h-52 animate-pulse rounded-2xl bg-gray-200" />
   );
 }

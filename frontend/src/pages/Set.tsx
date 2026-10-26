@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Pencil, Play, Trash2 } from "lucide-react";
+import { ErrorState, SkeletonGrid } from "../components/PageState";
 import SetDeleteModal from "../components/SetDeleteModal";
 import {
   LineChart,
@@ -309,50 +310,48 @@ export default function Set() {
   }
 
   if (!meta) {
-    // Full page skeleton
     return (
-      <div className="mx-auto max-w-[1100px] px-4 py-6">
-        {/* Fake header skeleton */}
-        <div className="mb-6">
-          <div className="h-5 w-24 bg-gray-200 rounded animate-pulse mb-2" />
-          <div className="h-8 w-64 bg-gray-200 rounded animate-pulse" />
-          <div className="h-4 w-32 bg-gray-200 rounded animate-pulse mt-2" />
-        </div>
-
-        {/* Fake score chart skeleton */}
-        <div className="rounded-xl bg-white p-6 shadow mb-6">
-          <div className="h-5 w-40 bg-gray-200 rounded animate-pulse mb-4" />
-          <div className="h-48 bg-gray-100 rounded animate-pulse" />
-        </div>
-
-        {/* Fake questions skeleton */}
-        <QuestionsSkeleton />
+      <div className="space-y-6 pb-8">
+        {err ? (
+          <ErrorState message={err} />
+        ) : (
+          <div aria-busy="true" className="space-y-6">
+            <div className="h-24 rounded-2xl bg-slate-200/70 motion-safe:animate-pulse" />
+            <div className="h-72 rounded-2xl bg-slate-200/70 motion-safe:animate-pulse" />
+            <SkeletonGrid count={4} />
+          </div>
+        )}
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1100px] px-4 py-6">
+      <div className="space-y-6 pb-8">
         <MetaHeader meta={meta} />
-        {/* Fake questions skeleton */}
-        <QuestionsSkeleton />
+        <SkeletonGrid count={4} />
       </div>
     );
   }
 
   if (err) {
     return (
-      <div className="mx-auto max-w-[1100px] px-4 py-6">
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-          {err}
-        </div>
+      <div className="space-y-6 pb-8">
+        <ErrorState message={err} />
       </div>
     );
   }
 
+  const chartData = scores.slice(-5).map((s) => ({
+    date: new Date(s.takenAt).toLocaleDateString("en-GB", {
+      month: "short",
+      day: "numeric",
+    }),
+    score: s.score,
+  }));
+
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-6">
+    <div className="space-y-6 pb-8">
       <MetaHeader
         meta={meta}
         onStart={startStudy}
@@ -363,37 +362,41 @@ export default function Set() {
 
       {/* Score chart only for MCQ */}
       {meta.type === "MCQ" && (
-        <div className="rounded-xl bg-white p-6 shadow">
-          <h2 className="font-semibold text-lg mb-4">{t("set.score")}</h2>
+        <section className="surface-card rounded-2xl p-6">
+          <h2 className="mb-4 text-lg font-bold text-slate-900">
+            {t("set.score")}
+          </h2>
           {scores.length > 0 ? (
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart
-                data={scores.slice(-5).map((s) => ({
-                  date: new Date(s.takenAt).toLocaleDateString("en-GB", {
-                    month: "short",
-                    day: "numeric",
-                  }),
-                  score: s.score,
-                }))}
-                margin={{ top: 20, right: 30, left: 10, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="score"
-                  stroke="#10B981"
-                  strokeWidth={3}
-                  activeDot={{ r: 8 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <>
+              <p className="sr-only">
+                {t("set.score")}:{" "}
+                {chartData.map((d) => `${d.date} ${d.score}`).join(", ")}
+              </p>
+              <div aria-hidden>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart
+                    data={chartData}
+                    margin={{ top: 20, right: 30, left: 10, bottom: 5 }}
+                  >
+                    <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
+                    <XAxis dataKey="date" tick={{ fill: "#475569" }} />
+                    <YAxis allowDecimals={false} tick={{ fill: "#475569" }} />
+                    <Tooltip />
+                    <Line
+                      type="monotone"
+                      dataKey="score"
+                      stroke="#059669"
+                      strokeWidth={3}
+                      activeDot={{ r: 8 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </>
           ) : (
-            <div className="text-sm text-gray-500">{t("set.noAttempt")}</div>
+            <div className="text-sm text-slate-600">{t("set.noAttempt")}</div>
           )}
-        </div>
+        </section>
       )}
 
       {meta.type === "MCQ" && questions && (
@@ -435,116 +438,120 @@ function MetaHeader({
   const startLabel =
     meta.type === "FLASHCARD" ? t("set.learn.flashcard") : t("set.learn.mcq");
   return (
-    <div className="mb-6 flex items-start justify-between gap-4">
-      <div>
-        <div className="mb-1">
-          <Link
-            to="/dashboard"
-            className="text-sm text-emerald-700 hover:underline"
-          >
-            {t("set.backButton")}
-          </Link>
-        </div>
-        <h1 className="text-2xl font-semibold">{meta.title}</h1>
-        <div className="mt-1 text-sm text-gray-600 flex flex-wrap gap-2">
-          {!isEnglish
-            ? `${meta.count}${unit}`
-            : `${meta.count} ${unit}${meta.count !== 1 ? "s" : ""}`}
-          {meta.isPublic ? (
-            <span className="text-emerald-700">
-              {t("set.visibility.public")}
+    <header className="space-y-3">
+      <Link
+        to={meta.folderPublicId ? `/folders/${meta.folderPublicId}` : "/dashboard"}
+        className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+      >
+        <ArrowLeft aria-hidden className="h-4 w-4" />
+        {t("set.backButton")}
+      </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">{meta.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <span>
+              {!isEnglish
+                ? `${meta.count}${unit}`
+                : `${meta.count} ${unit}${meta.count !== 1 ? "s" : ""}`}
             </span>
-          ) : (
-            <span>{t("set.visibility.private")}</span>
+            {meta.isPublic ? (
+              <span className="font-semibold text-emerald-700">
+                {t("set.visibility.public")}
+              </span>
+            ) : (
+              <span>{t("set.visibility.private")}</span>
+            )}
+            {meta.isOwner && (
+              <>
+                <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+                  {t("set.status.new")} {meta.newC}
+                </span>
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  {t("set.status.learn")} {meta.learn}
+                </span>
+                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
+                  {t("set.status.due")} {meta.due}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {onEdit && meta.isOwner && (
+            <button type="button" onClick={onEdit} className="btn-ghost">
+              <Pencil aria-hidden className="h-4 w-4" />
+              {t("set.edit")}
+            </button>
           )}
-          {meta.isOwner && (
-            <>
-              <span className="text-blue-600">
-                {" "}
-                · {t("set.status.new")} {meta.newC} ·{" "}
-              </span>
-              <span className="text-yellow-600">
-                {t("set.status.learn")} {meta.learn} ·{" "}
-              </span>
-              <span className="text-red-600">
-                {t("set.status.due")} {meta.due}
-              </span>
-            </>
+          {onDelete && meta.isOwner && (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Delete set"
+              className="inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-white p-2.5 text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <Trash2 aria-hidden className="h-4 w-4" />
+            </button>
+          )}
+          {onStart && meta.isOwner && (
+            <button type="button" onClick={onStart} className="btn-primary">
+              <Play aria-hidden className="h-4 w-4" />
+              {startLabel}
+            </button>
+          )}
+          {!meta.isOwner && (
+            <button type="button" onClick={onCopy} className="btn-primary">
+              <Copy aria-hidden className="h-4 w-4" />
+              {t("set.copy")}
+            </button>
           )}
         </div>
       </div>
-
-      <div className="flex gap-2">
-        {onEdit && meta.isOwner && (
-          <button
-            onClick={onEdit}
-            className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50"
-          >
-            {t("set.edit")}
-          </button>
-        )}
-        {onDelete && meta.isOwner && (
-          <button
-            onClick={onDelete}
-            className="rounded-lg border p-2 text-red-500 hover:bg-red-50"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        )}
-        {onStart && meta.isOwner && (
-          <button
-            onClick={onStart}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            {startLabel}
-          </button>
-        )}
-        {!meta.isOwner && (
-          <button
-            onClick={onCopy}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            {t("set.copy")}
-          </button>
-        )}
-      </div>
-    </div>
+    </header>
   );
 }
 
 function QuestionsPreview({ questions }: { questions: Question[] }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4 mt-5">
+    <div className="space-y-4">
       {questions.map((q, idx) => (
-        <div key={q.id} className="rounded-xl border bg-white p-5">
-          <div className="mb-3 font-medium">
+        <section key={q.id} className="surface-card rounded-2xl p-6">
+          <h2 className="mb-4 font-bold text-slate-900">
             Q{idx + 1}. {q.question}
-          </div>
+          </h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {q.options.map((o) => (
               <div
                 key={o.id}
-                className={`rounded-lg border px-3 py-2 text-sm ${
+                className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
                   o.correct
-                    ? "border-emerald-300 bg-emerald-50"
-                    : "border-gray-200 bg-gray-50"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-slate-200 bg-white text-slate-700"
                 }`}
               >
-                <span className="mr-2 font-semibold">{o.id}.</span>
-                {o.option}
+                <span className="font-bold">{o.id}.</span>
+                <span className="flex-1">{o.option}</span>
+                {o.correct && (
+                  <>
+                    <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span className="sr-only">Correct answer</span>
+                  </>
+                )}
               </div>
             ))}
           </div>
 
           {(q.explanation || q.options.some((o) => o.explanation)) && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm text-gray-600">
+            <details className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <summary className="cursor-pointer rounded-full text-sm font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
                 {t("set.explanation")}
               </summary>
-              <div className="mt-2 space-y-2 text-sm">
+              <div className="mt-3 space-y-2 text-sm">
                 {q.explanation && (
-                  <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-emerald-800">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
                     {q.explanation}
                   </div>
                 )}
@@ -553,13 +560,13 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
                     o.explanation && (
                       <div
                         key={o.id}
-                        className={`rounded border p-2 ${
+                        className={`rounded-xl border p-3 ${
                           o.correct
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-gray-200 bg-gray-50 text-gray-700"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                            : "border-slate-200 bg-slate-50 text-slate-700"
                         }`}
                       >
-                        <span className="mr-2 font-semibold">{o.id}.</span>
+                        <span className="mr-2 font-bold">{o.id}.</span>
                         {o.explanation}
                       </div>
                     ),
@@ -567,7 +574,7 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
               </div>
             </details>
           )}
-        </div>
+        </section>
       ))}
     </div>
   );
@@ -576,47 +583,27 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
 function FlashcardsPreview({ cards }: { cards: Flashcard[] }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4 mt-5">
+    <div className="space-y-4">
       {cards.map((c, idx) => (
-        <div key={c.id} className="rounded-xl border bg-white p-5">
-          <div className="mb-2 text-sm text-gray-500">
+        <section key={c.id} className="surface-card rounded-2xl p-6">
+          <h2 className="eyebrow mb-3">
             {t("set.card")} {idx + 1}
-          </div>
+          </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border bg-gray-50 p-3">
-              <div className="text-xs uppercase text-gray-500 mb-1">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
                 {t("set.front")}{" "}
               </div>
-              <div className="text-sm whitespace-pre-wrap">{c.front}</div>
+              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.front}</div>
             </div>
-            <div className="rounded-lg border bg-gray-50 p-3">
-              <div className="text-xs uppercase text-gray-500 mb-1">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
                 {t("set.back")}{" "}
               </div>
-              <div className="text-sm whitespace-pre-wrap">{c.back}</div>
+              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.back}</div>
             </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function QuestionsSkeleton() {
-  return (
-    <div className="mt-6 space-y-3">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="rounded-xl border bg-white p-4">
-          <div className="mb-2 h-5 w-3/4 animate-pulse rounded bg-gray-200" />
-          <div className="grid gap-2 sm:grid-cols-2">
-            {Array.from({ length: 4 }).map((__, j) => (
-              <div
-                key={j}
-                className="h-10 animate-pulse rounded-lg bg-gray-100"
-              />
-            ))}
-          </div>
-        </div>
+        </section>
       ))}
     </div>
   );

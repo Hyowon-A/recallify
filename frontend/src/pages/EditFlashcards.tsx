@@ -1,9 +1,10 @@
-import { Trash2 } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "../components/PageState";
 
 type Flashcard = {
   id: string;
@@ -18,7 +19,6 @@ export default function EditFlashcards() {
   const state = location.state as { meta: DeckMeta; cards: Flashcard[] };
 
   const [title, setTitle] = useState(state?.meta.title || "");
-  const [isPublic, setIsPublic] = useState(state?.meta.isPublic ?? false);
   const [cards, setCards] = useState<Flashcard[]>(state?.cards || []);
 
   const [saving, setSaving] = useState(false);
@@ -36,7 +36,6 @@ export default function EditFlashcards() {
         setId: string;
         type: string;
         title?: string;
-        isPublic?: boolean;
         deletedIds?: string[];
       } = {
         setId: state.meta.id,
@@ -45,9 +44,6 @@ export default function EditFlashcards() {
 
       if (title !== state.meta.title && title.trim() !== "") {
         body.title = title;
-      }
-      if (isPublic !== state.meta.isPublic) {
-        body.isPublic = isPublic;
       }
       if (deletedIds.size > 0) {
         body.deletedIds = Array.from(deletedIds);
@@ -65,55 +61,42 @@ export default function EditFlashcards() {
     }
   }
 
-  if (!state) return <div className="p-6">No data passed to editor.</div>;
+  if (!state) return <EmptyState title="No data passed to editor." />;
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-6">
-      <Link to={`/sets/${state.meta.id}`} className="text-sm text-emerald-700 hover:underline">
-            {(t("set.backButton"))}
-      </Link>
-      <h1 className="text-2xl font-semibold mb-4">{(t("set.edit"))}: {title}</h1>
+    <div className="mx-auto max-w-3xl space-y-6 pb-8">
+      <header className="space-y-3">
+        <Link
+          to={`/sets/${state.meta.id}`}
+          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4" />
+          {t("set.backButton")}
+        </Link>
+        <h1 className="page-title">
+          {t("set.edit")}: {title}
+        </h1>
+      </header>
 
-      <div className="mb-4 flex items-center justify-between gap-3">
-        {/* Left side: title input + public/private toggle */}
-        <div className="flex items-center gap-3">
+      <section className="surface-card space-y-5 rounded-2xl p-5 sm:p-6">
+        <div>
+          <label htmlFor="deck-title" className="mb-2 block text-sm font-semibold text-slate-700">
+            {t("create.title")}
+          </label>
           <input
-            className="border rounded px-3 py-2 w-full max-w-md"
+            id="deck-title"
+            className="field-shell w-full rounded-xl bg-transparent px-4 py-3 outline-none"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
         </div>
-        <div className="inline-flex rounded-full bg-gray-100 p-1">
-          <button
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold ${
-              isPublic ? "bg-white shadow" : "text-gray-600"
-            }`}
-            onClick={() => setIsPublic(true)}
-          >
-            {(t("set.visibility.public"))}
-          </button>
-          <button
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold ${
-              !isPublic ? "bg-white shadow" : "text-gray-600"
-            }`}
-            onClick={() => setIsPublic(false)}
-          >
-            {(t("set.visibility.private"))}
+
+        <div className="flex justify-end">
+          <button type="button" disabled={saving} onClick={handleSave} className="btn-primary">
+            {saving ? t("set.save.ing") : t("set.save.change")}
           </button>
         </div>
-
-        {/* Right side: Save button */}
-        <button
-          disabled={saving}
-          onClick={handleSave}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition ${
-            saving ? "bg-emerald-300 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700"
-          }`}
-        >
-          {saving ? (t("set.save.ing")) : (t("set.save.change"))}
-        </button>
-      </div>
-
+      </section>
 
       <FlashcardsPreview
         cards={cards}
@@ -139,26 +122,28 @@ function FlashcardsPreview({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4 mt-5">
+    <div className="space-y-4">
       {cards.map((c, idx) => (
-        <div key={c.id} className="relative rounded-xl border bg-white p-5">
+        <div key={c.id} className="surface-card relative rounded-2xl p-5 sm:p-6">
           {onDelete && (
             <button
+              type="button"
               onClick={() => onDelete(idx)}
-              className="absolute top-3 right-3 z-10 rounded-md bg-white p-2 text-red-500 hover:bg-red-50"
+              aria-label={`Delete card ${idx + 1}`}
+              className="absolute right-4 top-4 inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-white p-2 text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 aria-hidden className="h-4 w-4" />
             </button>
           )}
-          <div className="mb-2 text-sm text-gray-500">{(t("set.card"))} {idx + 1}</div>
+          <div className="mb-3 pr-12 text-sm font-semibold text-slate-600">{(t("set.card"))} {idx + 1}</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border bg-gray-50 p-3">
-              <div className="text-xs uppercase text-gray-500 mb-1">{(t("set.front"))}</div>
-              <div className="text-sm whitespace-pre-wrap">{c.front}</div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-600">{(t("set.front"))}</div>
+              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.front}</div>
             </div>
-            <div className="rounded-lg border bg-gray-50 p-3">
-              <div className="text-xs uppercase text-gray-500 mb-1">{(t("set.back"))}</div>
-              <div className="text-sm whitespace-pre-wrap">{c.back}</div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-600">{(t("set.back"))}</div>
+              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.back}</div>
             </div>
           </div>
         </div>
