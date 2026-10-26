@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Trash2 } from "lucide-react";
 
 type Props = {
   open: boolean;
@@ -17,46 +18,45 @@ export default function SetDeleteModal({
   onDelete,
   onClose,
 }: Props) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const deleteBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Focus the Delete button when the modal opens
-  useEffect(() => {
-    if (open) deleteBtnRef.current?.focus();
-  }, [open]);
-
-  // Close on ESC
+  // Native dialog keeps keyboard focus inside while it is open.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    deleteBtnRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = prevOverflow;
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [open]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/40 backdrop-blur-sm p-4"
-      aria-hidden={!open}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="delete-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-slate-950/50 ${open ? "grid" : "hidden"}`}
     >
-      {/* overlay click closes */}
-      <button
-        className="absolute inset-0 cursor-default"
-        onClick={onClose}
-        aria-label="Close"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-title"
-        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-      >
-        <h2 id="delete-title" className="text-lg font-semibold">
+      <div className="surface-card relative w-full max-w-md rounded-2xl bg-white p-6 sm:p-8">
+        <div className="grid h-11 w-11 place-items-center rounded-xl bg-red-100 text-red-700">
+          <Trash2 aria-hidden className="h-5 w-5" />
+        </div>
+        <h2 id="delete-title" className="mt-4 text-xl font-bold tracking-tight text-slate-950">
           Delete {itemName}?
         </h2>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-slate-600">
           {description ??
             `This action cannot be undone. All questions and progress in ${itemName} will be permanently removed.`}
         </p>
@@ -64,7 +64,7 @@ export default function SetDeleteModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-60"
+            className="btn-ghost disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
@@ -72,12 +72,12 @@ export default function SetDeleteModal({
             ref={deleteBtnRef}
             onClick={onDelete}
             disabled={loading}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            className="ml-2 inline-flex cursor-pointer items-center justify-center rounded-full bg-red-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Deleting…" : "Delete"}
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

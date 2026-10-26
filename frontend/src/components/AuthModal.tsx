@@ -20,18 +20,16 @@ const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
 const labelCls = "mb-1.5 block text-sm font-semibold text-slate-800";
 const inputCls = (error: string) =>
-  `h-12 w-full rounded-xl border bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-4 disabled:bg-slate-50 disabled:text-slate-500 ${
-    error
-      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15"
-      : "border-slate-200 hover:border-slate-300 focus:border-emerald-500 focus:ring-emerald-500/15"
+  `field-shell h-12 w-full rounded-xl px-4 text-base text-slate-900 placeholder:text-slate-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 ${
+    error ? "!border-red-600" : ""
   }`;
-const primaryBtn = `mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-slate-900 font-semibold text-white shadow-lg shadow-slate-900/10 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
-const linkBtn = `rounded font-semibold text-emerald-700 underline-offset-4 hover:text-emerald-900 hover:underline ${focusRing}`;
+const primaryBtn = "btn-primary mt-2 h-12 w-full";
+const linkBtn = `rounded-full px-1 font-semibold text-emerald-700 underline-offset-4 hover:text-emerald-900 hover:underline ${focusRing}`;
 
 function FieldError({ id, msg }: { id: string; msg: string }) {
   if (!msg) return null;
   return (
-    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm text-rose-600">
+    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm text-red-700">
       <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
       {msg}
     </p>
@@ -386,7 +384,7 @@ export default function AuthModal({
   const revealBtn = (
     <button
       type="button"
-      className={`absolute inset-y-0 right-1 my-auto grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:text-emerald-700 ${focusRing}`}
+      className={`absolute inset-y-0 right-1 my-auto grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:text-emerald-700 ${focusRing}`}
       onClick={() => setShowPassword(!showPassword)}
       aria-label={showPassword ? t("auth.hidePw") : t("auth.showPw")}
       aria-pressed={showPassword}
@@ -402,16 +400,16 @@ export default function AuthModal({
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="auth-title"
-      className="w-[calc(100%-2rem)] max-w-[440px] rounded-[28px] bg-white text-slate-900 shadow-2xl shadow-slate-950/20 backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+      className="surface-card w-[calc(100%-2rem)] max-w-[440px] rounded-2xl bg-white p-0 text-slate-900 backdrop:bg-slate-950/50"
     >
       <div className="p-6 sm:p-8">
         <div className="mb-6 flex items-center justify-between">
-          <span className="brand-font text-xl font-bold tracking-tight text-emerald-600">Recallify</span>
+          <span className="text-xl font-bold tracking-tight text-emerald-700">Recallify</span>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("auth.close")}
-            className={`-mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}
+            className={`-mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-950 ${focusRing}`}
           >
             <X aria-hidden className="h-5 w-5" />
           </button>
@@ -419,7 +417,7 @@ export default function AuthModal({
 
         {!forgotPw ? (
           <>
-            <h2 id="auth-title" className="brand-font text-2xl font-bold tracking-tight text-slate-950">
+            <h2 id="auth-title" className="text-2xl font-bold tracking-tight text-slate-950">
               {mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}
             </h2>
             <p className="mt-1.5 text-slate-600">{mode === "login" ? t("auth.loginSub") : t("auth.signupSub")}</p>
@@ -513,14 +511,14 @@ export default function AuthModal({
               )}
 
               {formError && (
-                <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700">
+                <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700">
                   <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                   {formError}
                 </p>
               )}
 
               <button className={primaryBtn} disabled={loading}>
-                {loading && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                {loading && <Loader2 aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
                 {loading ? (mode === "login" ? "Logging in..." : "Signing up...") : mode === "login" ? t("landing.login") : t("landing.signup")}
               </button>
             </form>
@@ -535,7 +533,7 @@ export default function AuthModal({
         ) : (
           // Forgot Password View
           <>
-            <h2 id="auth-title" className="brand-font text-2xl font-bold tracking-tight text-slate-950">
+            <h2 id="auth-title" className="text-2xl font-bold tracking-tight text-slate-950">
               Reset your password
             </h2>
             <p className="mt-1.5 text-slate-600">Enter your email and we’ll send you a 6-digit code.</p>
@@ -635,7 +633,7 @@ export default function AuthModal({
               )}
 
               <button className={primaryBtn} disabled={forgotLoading}>
-                {forgotLoading && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                {forgotLoading && <Loader2 aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
                 {forgotLoading
                   ? forgotStatus === "verified"
                     ? "Saving..."
@@ -652,7 +650,7 @@ export default function AuthModal({
 
             <button
               type="button"
-              className={`mx-auto mt-6 flex items-center gap-1.5 rounded text-sm font-semibold text-slate-600 hover:text-slate-900 ${focusRing}`}
+              className="btn-ghost mx-auto mt-6"
               onClick={() => {
                 setForgotPw(false);
                 setForgotEmail("");

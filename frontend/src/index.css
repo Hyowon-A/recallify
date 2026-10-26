@@ -1,5 +1,5 @@
 /* Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,18 +8,8 @@
 :root {
   color-scheme: light;
   --bg: #f3f7f2;
-  --bg-accent: #e3f2e3;
-  --surface: rgba(255, 255, 255, 0.76);
-  --surface-strong: rgba(255, 255, 255, 0.92);
-  --border: rgba(18, 33, 28, 0.1);
-  --border-strong: rgba(20, 44, 36, 0.16);
+  --border: #e2e8f0;
   --text: #12211c;
-  --muted: #5f6e67;
-  --brand: #0d9a6b;
-  --brand-deep: #0b7c56;
-  --brand-soft: #dcf7eb;
-  --shadow-lg: 0 30px 80px rgba(17, 40, 31, 0.12);
-  --shadow-md: 0 18px 40px rgba(17, 40, 31, 0.08);
 }
 
 html,
@@ -36,23 +26,7 @@ body {
   margin: 0;
   color: var(--text);
   font-family: Manrope, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background:
-    radial-gradient(circle at top left, rgba(171, 233, 202, 0.65), transparent 28%),
-    radial-gradient(circle at top right, rgba(226, 244, 196, 0.55), transparent 24%),
-    linear-gradient(180deg, #f8fcf7 0%, var(--bg) 42%, #eef4ef 100%);
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px);
-  background-size: 120px 120px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 92%);
-  opacity: 0.55;
+  background: var(--bg);
 }
 
 a {
@@ -71,47 +45,14 @@ textarea {
   background: rgba(13, 154, 107, 0.18);
 }
 
-.brand-font {
-  font-family: "Space Grotesk", Manrope, sans-serif;
-}
-
-.glass-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(18px);
-}
-
 .surface-card {
-  background: var(--surface-strong);
+  background: #fff;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-}
-
-.soft-ring {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65), var(--shadow-md);
-}
-
-.hero-grid {
-  position: relative;
-}
-
-.hero-grid::after {
-  content: "";
-  position: absolute;
-  inset: 14% 8% auto auto;
-  width: 180px;
-  height: 180px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(13, 154, 107, 0.16), transparent 70%);
-  filter: blur(6px);
-  pointer-events: none;
 }
 
 .field-shell {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  background: #fff;
 }
 
 .field-shell:focus-within {
@@ -119,4 +60,32 @@ textarea {
   box-shadow:
     0 0 0 4px rgba(13, 154, 107, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Shared controls: same look as the landing page buttons and headings. */
+@layer components {
+  .btn-primary {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-900;
+  }
+
+  .btn-ghost {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-white/80 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600;
+  }
+
+  .page-title {
+    @apply text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-[-0.02em] text-slate-950 md:text-4xl;
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.18em] text-emerald-700;
+  }
+
+  .icon-tile {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-800;
+  }
+}
+
+/* Keep native dialogs hidden until showModal(), despite Tailwind's display classes. */
+.modal-layer:not([open]) {
+  display: none;
 }

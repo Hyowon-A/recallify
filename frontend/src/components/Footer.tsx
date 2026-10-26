@@ -1,23 +1,16 @@
 export default function Footer() {
   return (
-    <footer className="px-3 pb-4 pt-2 sm:px-5">
-      <div className="glass-panel mx-auto flex max-w-[1400px] flex-col gap-4 rounded-[28px] px-5 py-5 text-sm text-slate-600 md:flex-row md:items-center md:justify-between">
-        <div>
-          <p className="brand-font text-lg font-bold text-slate-900">Recallify</p>
-          <p className="mt-1">© {new Date().getFullYear()} Recallify. All rights reserved.</p>
-        </div>
-        <div className="flex gap-5">
-          <a
-            href="https://github.com/Hyowon-A/Recallify#"
-            target="_blank"
-            rel="noreferrer"
-            className="transition hover:text-emerald-700"
-          >
-            GitHub
-          </a>
-          <span className="text-slate-300">About</span>
-          <span className="text-slate-300">Privacy</span>
-        </div>
+    <footer className="border-t border-slate-200 bg-white">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-4 text-sm text-slate-600 sm:px-6">
+        <p>© {new Date().getFullYear()} Recallify</p>
+        <a
+          href="https://github.com/Hyowon-A/Recallify#"
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-lg px-1 transition-colors hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        >
+          GitHub
+        </a>
       </div>
     </footer>
   );
