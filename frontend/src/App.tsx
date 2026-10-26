@@ -4,13 +4,11 @@ import Layout from "./pages/_Layout";
 import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Folder from "./pages/Folder";
-import PublicLibrary from "./pages/PublicLibrary";
 import LearnMCQ from "./pages/LearnMCQ";
 import LearnFlashcard from "./pages/LearnFlashcard";
 import Set from "./pages/Set";
 import EditMCQs from "./pages/EditMCQs";
 import EditFlashcards from "./pages/EditFlashcards";
-import Create from "./pages/Create";
 import AuthModal from "./components/AuthModal";
 import ProfileModal from "./components/ProfileModal";
 import { getUserFromToken, isTokenExpired } from "./jwt";
@@ -18,6 +16,20 @@ import { refreshIfNeeded, fetchWithAuth } from "./auth";
 import { API_BASE_URL } from "./config";
 
 type User = { name: string; email: string } | null;
+
+// Defined at module level: a component declared inside App gets a new identity on every
+// render, which remounts the page (and refetches its data) whenever any App state changes.
+function Protected({
+  user,
+  authReady,
+  children,
+}: {
+  user: User;
+  authReady: boolean;
+  children: JSX.Element;
+}) {
+  return !authReady ? <div /> : user ? children : <Navigate to="/" replace />;
+}
 
 export default function App() {
   const [user, setUser] = useState<User>(null);
@@ -103,10 +115,6 @@ export default function App() {
     }
   };
 
-  // Small helpers for protected pages
-  const Protected = ({ children }: { children: JSX.Element }) =>
-    !authReady ? <div /> : user ? children : <Navigate to="/" replace />;
-
   return (
     <>
       <Layout
@@ -132,23 +140,19 @@ export default function App() {
           <Route
             path="/dashboard"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <Dashboard />
               </Protected>
             }
           />
           <Route
             path="/library"
-            element={
-              <Protected>
-                <PublicLibrary />
-              </Protected>
-            }
+            element={<Navigate to="/dashboard" replace />}
           />
           <Route
             path="/folders/:folderPublicId"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <Folder />
               </Protected>
             }
@@ -156,7 +160,7 @@ export default function App() {
           <Route
             path="/learn/MCQ/:setId"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <LearnMCQ />
               </Protected>
             }
@@ -164,7 +168,7 @@ export default function App() {
           <Route
             path="/learn/Flashcard/:setId"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <LearnFlashcard />
               </Protected>
             }
@@ -172,7 +176,7 @@ export default function App() {
           <Route
             path="/sets/:setId"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <Set />
               </Protected>
             }
@@ -180,7 +184,7 @@ export default function App() {
           <Route
             path="/sets/:setId/MCQ/edit"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <EditMCQs />
               </Protected>
             }
@@ -188,19 +192,12 @@ export default function App() {
           <Route
             path="/sets/:setId/Flashcard/edit"
             element={
-              <Protected>
+              <Protected user={user} authReady={authReady}>
                 <EditFlashcards />
               </Protected>
             }
           />
-          <Route
-            path="/create"
-            element={
-              <Protected>
-                <Create />
-              </Protected>
-            }
-          />
+          <Route path="/create" element={<Navigate to="/dashboard" replace />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

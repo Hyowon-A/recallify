@@ -1,18 +1,9 @@
-import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import SectionHeader from "../components/SectionHeader";
+import FolderCard, { type Folder } from "../components/FolderCard";
+import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { errorMessage, isAbortError } from "../error";
-
-type Folder = {
-  id: string;
-  publicId: string;
-  title: string;
-  isPublic: boolean;
-  mcqSetCount: number;
-  flashSetCount: number;
-};
 
 type ApiFolder = {
   id: string | number;
@@ -78,117 +69,37 @@ export default function PublicLibrary() {
   );
 
   return (
-    <div className="space-y-8 pb-8">
-      <section className="glass-panel rounded-[36px] px-6 py-7 sm:px-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="mt-3 text-2xl font-extrabold tracking-tight leading-none text-emerald-700 sm:text-6xl">
-              Public Library
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {[
-              ["Total folders", String(totalFolders)],
-              ["MCQ sets", String(totalMcqSets)],
-              ["Flash sets", String(totalFlashSets)],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-[24px] bg-white/85 px-4 py-4 text-center soft-ring"
-              >
-                <p className="text-sm text-slate-500">{label}</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+    <div className="space-y-6 pb-8">
+      <header>
+        <h1 className="page-title">Public Library</h1>
+        {!isLoading && !error && (
+          <p className="mt-1 text-sm text-slate-600">
+            {totalFolders} {totalFolders === 1 ? "folder" : "folders"} · {totalMcqSets} MCQ ·{" "}
+            {totalFlashSets} flashcard sets
+          </p>
+        )}
+      </header>
 
-      <section className="surface-card rounded-[34px] px-6 py-6 sm:px-8">
-        <SectionHeader eyebrow="Folders" title="Public folders" />
+      <section aria-labelledby="library-heading">
+        <h2 id="library-heading" className="sr-only">
+          Public folders
+        </h2>
         {isLoading ? (
           <SkeletonGrid />
         ) : error ? (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
+          <ErrorState message={error} />
         ) : folders?.length === 0 ? (
-          <EmptyState message="No public folders yet." />
+          <EmptyState title="No public folders yet" body="Folders that people make public will show up here." />
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {folders?.map((folder) => (
-              <FolderCard key={folder.id} folder={folder} />
+              <li key={folder.id}>
+                <FolderCard folder={folder} />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
-    </div>
-  );
-}
-
-function SkeletonGrid() {
-  return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-56 animate-pulse rounded-[28px] bg-[linear-gradient(135deg,_rgba(255,255,255,0.9),_rgba(228,236,229,0.9))]"
-        />
-      ))}
-    </div>
-  );
-}
-
-function FolderCard({ folder }: { folder: Folder }) {
-  return (
-    <div className="surface-card flex h-full flex-col rounded-[30px] p-6 transition hover:-translate-y-1 hover:shadow-[0_24px_45px_rgba(17,40,31,0.12)]">
-      <div className="flex items-start justify-between gap-3">
-        <Link
-          to={`/folders/${folder.publicId}`}
-          state={folder}
-          className="min-w-0 flex-1"
-        >
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700/80">
-            Folder
-          </p>
-          <h3 className="mt-3 truncate text-2xl font-bold tracking-tight text-slate-900">
-            {folder.title}
-          </h3>
-        </Link>
-
-        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
-          Public
-        </span>
-      </div>
-
-      <Link
-        to={`/folders/${folder.publicId}`}
-        state={folder}
-        className="mt-6 grid grid-cols-2 gap-3"
-      >
-        <div className="rounded-[22px] bg-slate-50 px-4 py-4">
-          <p className="text-sm text-slate-500">MCQ sets</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {folder.mcqSetCount}
-          </p>
-        </div>
-        <div className="rounded-[22px] bg-slate-50 px-4 py-4">
-          <p className="text-sm text-slate-500">Flash sets</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {folder.flashSetCount}
-          </p>
-        </div>
-      </Link>
-    </div>
-  );
-}
-
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="rounded-[28px] border border-dashed border-slate-300 bg-white/70 p-8 text-slate-600">
-      {message}
     </div>
   );
 }

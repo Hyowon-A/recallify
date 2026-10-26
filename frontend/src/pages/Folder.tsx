@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import DeckCard from "../components/DeckCard";
 import SetDeleteModal from "../components/SetDeleteModal";
+import CreateModal from "../components/CreateModal";
 import SectionHeader from "../components/SectionHeader";
+import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
@@ -61,6 +63,8 @@ export default function Folder() {
   const [isLoading, setIsLoading] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [createType, setCreateType] = useState<"MCQ" | "FLASHCARD" | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const { folderPublicId } = useParams<{ folderPublicId: string }>();
   const location = useLocation();
   const routeFolder = (location.state as FolderState | undefined) ?? undefined;
@@ -176,32 +180,11 @@ export default function Folder() {
 
     fetchAll();
     return () => ctl.abort();
-  }, [folderPublicId, folder?.id]);
+  }, [folderPublicId, folder?.id, reloadKey]);
 
   const activeFolderId = folder?.id;
-  const activeFolderPublicId = folder?.publicId ?? folderPublicId;
-  const handleAddMCQ = () => {
-    if (!activeFolderId || !activeFolderPublicId || !folder) return;
-    nav("/create", {
-      state: {
-        type: "MCQ",
-        folderId: activeFolderId,
-        folderPublicId: activeFolderPublicId,
-        folder,
-      },
-    });
-  };
-  const handleAddFlash = () => {
-    if (!activeFolderId || !activeFolderPublicId || !folder) return;
-    nav("/create", {
-      state: {
-        type: "FLASHCARD",
-        folderId: activeFolderId,
-        folderPublicId: activeFolderPublicId,
-        folder,
-      },
-    });
-  };
+  const handleAddMCQ = () => setCreateType("MCQ");
+  const handleAddFlash = () => setCreateType("FLASHCARD");
   const handleDeleteFolder = async () => {
     if (!activeFolderId) return;
 
@@ -229,77 +212,53 @@ export default function Folder() {
     (sum, deck) => sum + deck.count,
     0,
   );
-  const publicSets = [...(mcq ?? []), ...(flash ?? [])].filter(
-    (deck) => deck.isPublic,
-  ).length;
   const folderName = folder?.title ?? `Folder ${folderPublicId ?? ""}`;
   const visibility = folder?.isPublic ? "Public" : "Private";
 
   return (
-    <div className="space-y-8 pb-8">
-      <section className="glass-panel rounded-[36px] px-6 py-7 sm:px-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="space-y-6 pb-8">
+      <header className="space-y-3">
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4" />
+          Back to folders
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Link
-              to="/dashboard"
-              className="text-sm font-semibold text-emerald-700 transition hover:text-emerald-800 hover:underline"
-            >
-              Back to folders
-            </Link>
-            <p className="text-xs font-bold uppercase tracking-[0.26em] text-emerald-700/80">
-              Folder
+            <h1 className="page-title">{folderName}</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {visibility} · {totalDecks} {totalDecks === 1 ? "set" : "sets"} · {totalItems} study items
             </p>
-            <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-950">
-              {folderName}
-            </h1>
           </div>
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
             disabled={!activeFolderId || isDeleting}
-            className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-red-200 bg-white/85 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 aria-hidden className="h-4 w-4" />
             Delete folder
           </button>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Total sets", String(totalDecks)],
-              ["Study items", String(totalItems)],
-              ["Public sets", String(publicSets)],
-              ["Visibility", visibility],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-[24px] bg-white/85 px-4 py-4 text-center soft-ring"
-              >
-                <p className="text-sm text-slate-500">{label}</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
         </div>
-      </section>
+      </header>
 
-      <div className="grid items-start gap-8 xl:grid-cols-2">
-        <section className="surface-card rounded-[34px] px-6 py-6 sm:px-8">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="surface-card rounded-2xl p-6">
           <SectionHeader
             eyebrow="MCQ"
             title={t("sectionHeader.setType.mcq")}
             onAdd={handleAddMCQ}
           />
           {isLoading ? (
-            <SkeletonGrid />
+            <SkeletonGrid count={3} list />
           ) : error ? (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </div>
+            <ErrorState message={error} />
           ) : mcq?.length === 0 ? (
-            <EmptyState message={t("dashboard.noMcq")} />
+            <EmptyState title={t("dashboard.noMcq")} />
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="space-y-3">
               {mcq?.map((d) => (
                 <DeckCard key={d.id} deck={d} />
               ))}
@@ -307,18 +266,18 @@ export default function Folder() {
           )}
         </section>
 
-        <section className="surface-card rounded-[34px] px-6 py-6 sm:px-8">
+        <section className="surface-card rounded-2xl p-6">
           <SectionHeader
             eyebrow="Flashcards"
             title={t("sectionHeader.setType.flashcard")}
             onAdd={handleAddFlash}
           />
           {isLoading ? (
-            <SkeletonGrid />
+            <SkeletonGrid count={3} list />
           ) : flash?.length === 0 ? (
-            <EmptyState message={t("dashboard.noFlash")} />
+            <EmptyState title={t("dashboard.noFlash")} />
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="space-y-3">
               {flash?.map((d) => (
                 <DeckCard key={d.id} deck={d} />
               ))}
@@ -326,6 +285,19 @@ export default function Folder() {
           )}
         </section>
       </div>
+
+      {createType && folder && (
+        <CreateModal
+          key={createType}
+          type={createType}
+          folder={folder}
+          onClose={() => setCreateType(null)}
+          onCreated={() => {
+            setCreateType(null);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
 
       <SetDeleteModal
         open={deleteOpen}
@@ -338,27 +310,6 @@ export default function Folder() {
           setDeleteOpen(false);
         }}
       />
-    </div>
-  );
-}
-
-function SkeletonGrid() {
-  return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-56 animate-pulse rounded-[28px] bg-[linear-gradient(135deg,_rgba(255,255,255,0.9),_rgba(228,236,229,0.9))]"
-        />
-      ))}
-    </div>
-  );
-}
-
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="rounded-[28px] border border-dashed border-slate-300 bg-white/70 p-8 text-slate-600">
-      {message}
     </div>
   );
 }
