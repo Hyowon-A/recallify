@@ -7,6 +7,7 @@ import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import { estimateNextInterval, isStudyableSrsState } from "../srs";
 
 type Flashcard = { id: string; front: string; back: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
 type ApiFlashcard = { id?: string | number; front?: string; back?: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
@@ -14,66 +15,6 @@ type ApiFlashcard = { id?: string | number; front?: string; back?: string; inter
 // map API → UI
 function mapCard(c: ApiFlashcard, i: number): Flashcard {
   return { id: String(c.id ?? i), front: c.front ?? "", back: c.back ?? "" , interval_hours: c.interval_hours, ef: c.ef, repetitions: c.repetitions, srsType: c.srsType};
-}
-
-function estimateNextInterval(grade: number, ef: number, rep: number, interval: number): string {
-  let nextReps = rep;
-  let nextEf = ef;
-  let nextInterval = 0;
-
-  if (grade < 2) {
-    // Forgot
-    if (rep === 0) {
-      nextInterval = 1;
-    } else {
-      nextInterval = 24; // reset to 1 day
-    }
-    nextReps = 0;
-    nextEf = Math.max(1.3, ef - 0.2); // drop EF
-  } else {
-    // Remembered
-    nextReps += 1;
-
-    if (nextReps === 1) {
-      if (grade === 2) nextInterval = 12;
-      else if (grade === 3) nextInterval = 24;
-      else if (grade === 4) nextInterval = 48;
-    } else if (nextReps === 2) {
-      if (grade === 2) nextInterval = 72;
-      else if (grade === 3) nextInterval = 144;
-      else if (grade === 4) nextInterval = 288;
-    } else {
-      nextInterval = interval * nextEf;
-      if (grade === 2) {
-        nextInterval *= 0.8; // hard review skips EF
-      } else if (grade === 4) {
-        nextInterval *= 1.3; // easy bonus
-      }
-    }
-
-    // EF update (only if ≥ 3)
-    nextEf = ef + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02));
-    nextEf = Math.max(1.3, nextEf);
-  }
-
-  nextInterval = Math.min(nextInterval, 1440); // 60 days max
-  return formatInterval(nextInterval);
-}
-
-function formatInterval(hours: number): string {
-  if (hours < 1) {
-    return `${Math.round(hours * 60)}m`;
-  }
-  if (hours < 24) {
-    return `${hours.toFixed(1)}h`;
-  }
-
-  const days = hours / 24;
-  if (days < 30) {
-    return `${days.toFixed(1)}d`;
-  }
-
-  return `${(days / 30).toFixed(1)}mo`;
 }
 
 export default function LearnFlashcard() {
@@ -188,7 +129,7 @@ export default function LearnFlashcard() {
   }
 
   function filterLearnAndDue(cards: Flashcard[]): Flashcard[] {
-    return cards.filter(c => c.srsType === "newC" || c.srsType === "learn" || c.srsType === "due");
+    return cards.filter(c => isStudyableSrsState(c.srsType));
   }
 
   async function handleGrade(grade: number) {
@@ -200,9 +141,6 @@ export default function LearnFlashcard() {
       method: "POST",
       body: JSON.stringify({
         grade,
-        ef: card.ef,
-        interval_hours: card.interval_hours,
-        repetitions: card.repetitions,
       }),
     })
   }

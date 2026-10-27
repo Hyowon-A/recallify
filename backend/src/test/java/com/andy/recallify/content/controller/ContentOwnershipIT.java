@@ -14,6 +14,8 @@ import com.andy.recallify.identity.repository.UserRepository;
 import com.andy.recallify.shared.security.JwtUtil;
 import com.andy.recallify.study.api.StudyKind;
 import com.andy.recallify.study.api.StudyProgressApi;
+import com.andy.recallify.study.model.McqSRS;
+import com.andy.recallify.study.repository.McqSRSRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -51,6 +57,7 @@ class ContentOwnershipIT {
     @Autowired private SetRepository setRepository;
     @Autowired private FlashcardRepository flashcardRepository;
     @Autowired private McqRepository mcqRepository;
+    @Autowired private McqSRSRepository mcqSRSRepository;
     @Autowired private StudyProgressApi studyProgressApi;
     @MockitoBean private GenerationApi generationApi;
 
@@ -160,6 +167,33 @@ class ContentOwnershipIT {
                         .header("Authorization", viewerToken))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(generationApi);
+    }
+
+    @Test
+    void srsReviewUsesStoredScheduleAndRejectsInvalidGrades() throws Exception {
+        McqSRS progress = mcqSRSRepository.findByMcqId(mcqId).orElseThrow();
+        progress.setInterval_hours(30);
+        progress.setEf(2.5f);
+        progress.setRepetitions(3);
+        progress.setLastReviewedAt(Timestamp.from(Instant.parse("2026-10-01T00:00:00Z")));
+        progress.setNextReviewAt(Timestamp.from(Instant.parse("2026-10-02T00:00:00Z")));
+        mcqSRSRepository.saveAndFlush(progress);
+
+        mockMvc.perform(post("/api/mcq/SRS/update/{id}", mcqId).header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"grade\":3,\"ef\":100,\"interval_hours\":99999,\"repetitions\":999}"))
+                .andExpect(status().isOk());
+
+        McqSRS reviewed = mcqSRSRepository.findByMcqId(mcqId).orElseThrow();
+        assertThat(reviewed.getEf()).isEqualTo(2.5f);
+        assertThat(reviewed.getInterval_hours()).isEqualTo(75);
+        assertThat(reviewed.getRepetitions()).isEqualTo(4);
+
+        mockMvc.perform(post("/api/mcq/SRS/update/{id}", mcqId).header("Authorization", ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"grade\":5}"))
+                .andExpect(status().isBadRequest());
+        assertThat(reviewed.getInterval_hours()).isEqualTo(75);
+        assertThat(reviewed.getRepetitions()).isEqualTo(4);
     }
 
     private User user(String email, String name) {

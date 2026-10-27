@@ -7,72 +7,13 @@ import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import { estimateNextInterval, gradesForMcqAnswer, isStudyableSrsState } from "../srs";
 
 type Option = { id: string; option: string; correct?: boolean; explanation?: string,};
 type Question = { id: string; question: string; options: Option[]; explanation?: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
 
 type ApiOption = { id?: string; option?: string; correct?: boolean; explanation?: string };
 type ApiMcq = { id: string | number; question?: string; prompt?: string; options?: ApiOption[]; explanation?: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
-
-function estimateNextInterval(grade: number, ef: number, rep: number, interval: number): string {
-  let nextReps = rep;
-  let nextEf = ef;
-  let nextInterval = 0;
-
-  if (grade < 2) {
-    // Forgot
-    if (rep === 0) {
-      nextInterval = 1;
-    } else {
-      nextInterval = 24; // reset to 1 day
-    }
-    nextReps = 0;
-    nextEf = Math.max(1.3, ef - 0.2); // drop EF
-  } else {
-    // Remembered
-    nextReps += 1;
-
-    if (nextReps === 1) {
-      if (grade === 2) nextInterval = 12;
-      else if (grade === 3) nextInterval = 24;
-      else if (grade === 4) nextInterval = 48;
-    } else if (nextReps === 2) {
-      if (grade === 2) nextInterval = 72;
-      else if (grade === 3) nextInterval = 144;
-      else if (grade === 4) nextInterval = 288;
-    } else {
-      nextInterval = interval * nextEf;
-      if (grade === 2) {
-        nextInterval *= 0.8; // hard review skips EF
-      } else if (grade === 4) {
-        nextInterval *= 1.3; // easy bonus
-      }
-    }
-
-    // EF update (only if ≥ 3)
-    nextEf = ef + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02));
-    nextEf = Math.max(1.3, nextEf);
-  }
-
-  nextInterval = Math.min(nextInterval, 1440); // 60 days max
-  return formatInterval(nextInterval);
-}
-
-function formatInterval(hours: number): string {
-  if (hours < 1) {
-    return `${Math.round(hours * 60)}m`;
-  }
-  if (hours < 24) {
-    return `${hours.toFixed(1)}h`;
-  }
-
-  const days = hours / 24;
-  if (days < 30) {
-    return `${days.toFixed(1)}d`;
-  }
-
-  return `${(days / 30).toFixed(1)}mo`;
-}
 
 // small helper to map API → UI
 function mapQuestion(q: ApiMcq, qIdx: number): Question {
@@ -182,13 +123,8 @@ export default function LearnMCQ() {
       return { grade, label, intervalText };
     });
 
-    if (isCorrect) {
-      // correct → only Good/Easy
-      return allButtons.filter((b) => b.grade >= 3);
-    } else {
-      // incorrect → only Again/Hard
-      return allButtons.filter((b) => b.grade <= 2);
-    }
+    const allowedGrades = gradesForMcqAnswer(isCorrect);
+    return allButtons.filter((button) => allowedGrades.includes(button.grade));
   }, [q, revealed, selected, correctId]);
 
   // --- Keyboard shortcuts: 1..4 select, Enter to submit/next
@@ -199,14 +135,14 @@ export default function LearnMCQ() {
         if (!revealed) {
           const i = Number(e.key) - 1;
           if (q.options[i]) setSelected(q.options[i].id);
-        } else {
+        } else if (gradeButtons.some((button) => button.grade === Number(e.key))) {
           handleGrade(Number(e.key));
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [q, revealed, selected]);
+  }, [q, revealed, selected, gradeButtons]);
 
   // --- Handlers
   function handleSubmit() {
@@ -250,15 +186,12 @@ export default function LearnMCQ() {
       method: "POST",
       body: JSON.stringify({
         grade: grade,
-        ef: q.ef,
-        interval_hours: q.interval_hours,
-        repetitions: q.repetitions,
       }),
     })
   }
 
   function filterLearnAndDue(questions: Question[]): Question[] {
-    return questions.filter(q => q.srsType === "newC" || q.srsType === "learn" || q.srsType === "due");
+    return questions.filter(q => isStudyableSrsState(q.srsType));
   }
 
   const base =
