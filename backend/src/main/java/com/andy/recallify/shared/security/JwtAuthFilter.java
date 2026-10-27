@@ -1,6 +1,7 @@
 package com.andy.recallify.shared.security;
 
 import io.jsonwebtoken.JwtException;
+import com.andy.recallify.identity.api.IdentityUserLookup;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,9 +16,11 @@ import java.util.Collections;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final IdentityUserLookup identityUserLookup;
 
-    public JwtAuthFilter(JwtUtil jwtUtil) {
+    public JwtAuthFilter(JwtUtil jwtUtil, IdentityUserLookup identityUserLookup) {
         this.jwtUtil = jwtUtil;
+        this.identityUserLookup = identityUserLookup;
     }
 
     @Override
@@ -42,6 +45,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
                 String email = jwtUtil.extractEmail(token);
+                Long sessionVersion = jwtUtil.extractSessionVersion(token);
+                if (sessionVersion == null || !identityUserLookup.isSessionVersionCurrent(email, sessionVersion)) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Expired session");
+                    return;
+                }
 
                 UsernamePasswordAuthenticationToken authToken =
                         new UsernamePasswordAuthenticationToken(email, null, Collections.emptyList());

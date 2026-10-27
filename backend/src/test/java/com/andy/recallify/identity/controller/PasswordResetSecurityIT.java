@@ -6,10 +6,12 @@ import com.andy.recallify.identity.repository.PasswordResetCodeRepository;
 import com.andy.recallify.identity.repository.UserRepository;
 import com.andy.recallify.identity.service.Mailer;
 import com.andy.recallify.identity.service.UserService;
+import com.andy.recallify.shared.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,6 +26,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,6 +46,7 @@ class PasswordResetSecurityIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordResetCodeRepository passwordResetCodeRepository;
+    @Autowired private JwtUtil jwtUtil;
     @MockitoBean private Mailer mailer;
 
     @Test
@@ -63,6 +67,10 @@ class PasswordResetSecurityIT {
     @Test
     void lockoutInvalidatesCodeAndResendAllowsOneSuccessfulReset() throws Exception {
         User user = user("reset@example.com");
+        String oldAccessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+        user.setRefreshToken(oldRefreshToken);
+        userRepository.saveAndFlush(user);
         PasswordResetCode firstCode = resetCode(user, "123456");
         passwordResetCodeRepository.saveAndFlush(firstCode);
 
@@ -93,6 +101,57 @@ class PasswordResetSecurityIT {
                 .andExpect(status().isOk());
         assertThat(UserService.matches("NewCorrect9", userRepository.findByEmail(user.getEmail()).orElseThrow().getPassword())).isTrue();
         assertThat(latestCode.isUsed()).isTrue();
+        mockMvc.perform(post("/api/user/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"%s\"}".formatted(oldRefreshToken)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/folder/my").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldAccessToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void authenticatedPasswordChangeReplacesRefreshSession() throws Exception {
+        User user = user("change@example.com");
+        user.setPassword(UserService.hashPassword("CorrectHorse9"));
+        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+        user.setRefreshToken(oldRefreshToken);
+        userRepository.saveAndFlush(user);
+        String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+
+        MvcResult result = mockMvc.perform(put("/api/user/edit")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"CorrectHorse9\",\"newPassword\":\"NewCorrect9\"}"))
+                .andExpect(status().isOk()).andReturn();
+        var tokens = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString());
+        String newAccessToken = tokens.get("accessToken").asText();
+        String newRefreshToken = tokens.get("refreshToken").asText();
+
+        assertThat(newRefreshToken).isNotEqualTo(oldRefreshToken);
+        mockMvc.perform(get("/api/folder/my").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/folder/my").header(HttpHeaders.AUTHORIZATION, "Bearer " + newAccessToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/user/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"%s\"}".formatted(oldRefreshToken)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/user/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"%s\"}".formatted(newRefreshToken)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void profileEditRejectsEmailChanges() throws Exception {
+        User user = user("fixed@example.com");
+        String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+
+        mockMvc.perform(put("/api/user/edit")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"new@example.com\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(userRepository.findByEmail("fixed@example.com")).isPresent();
+        assertThat(userRepository.findByEmail("new@example.com")).isEmpty();
     }
 
     private ResultActions verifyCode(String email, String code) throws Exception {

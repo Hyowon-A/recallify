@@ -90,6 +90,7 @@ Notes (Compose overrides database settings for local development):
 - PostgreSQL is configured with `sslmode=require`.
 - `spring.jpa.hibernate.ddl-auto` is `validate`, so the database schema must already be prepared.
 - Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
+- Apply `db/migrations/2026-10-27-add-session-version.sql` before deploying access-token session invalidation.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

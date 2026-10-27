@@ -53,7 +53,7 @@ public class UserController {
             user.setEmail(request.email());
             user.setPassword(request.password());
             User registered = userService.addNewUser(user);
-            String accessToken = jwtUtil.generateAccessToken(registered.getEmail());
+            String accessToken = jwtUtil.generateAccessToken(registered.getEmail(), registered.getSessionVersion());
             String refreshToken = jwtUtil.generateRefreshToken(registered.getEmail());
             userService.saveRefreshToken(registered.getEmail(), refreshToken);
 
@@ -75,7 +75,7 @@ public class UserController {
         try {
             User user = userService.login(request.getEmail(), request.getPassword());
 
-            String accessToken = jwtUtil.generateAccessToken(user.getEmail());
+            String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
             String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
             userService.saveRefreshToken(user.getEmail(), refreshToken);
 
@@ -114,7 +114,7 @@ public class UserController {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
             }
             User user = userService.loginWithGoogle(googleEmail, googleToken.getClaimAsString("name"));
-            String accessToken = jwtUtil.generateAccessToken(user.getEmail());
+            String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
             String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
             userService.saveRefreshToken(user.getEmail(), refreshToken);
             return ResponseEntity.ok(Map.of("accessToken", accessToken, "refreshToken", refreshToken,
@@ -137,7 +137,7 @@ public class UserController {
         try {
             User updatedUser = userService.updateUser(email, updateUserRequest);
 
-            String updatedAccessToken = jwtUtil.generateAccessToken(updatedUser.getEmail());
+            String updatedAccessToken = jwtUtil.generateAccessToken(updatedUser.getEmail(), updatedUser.getSessionVersion());
             String updatedRefreshToken = jwtUtil.generateRefreshToken(updatedUser.getEmail());
             userService.saveRefreshToken(updatedUser.getEmail(), updatedRefreshToken);
 
@@ -210,11 +210,12 @@ public class UserController {
             }
             String email = jwtUtil.extractEmail(refreshToken);
 
-            if (!userService.isRefreshTokenValid(email, refreshToken)) {
+            Long sessionVersion = userService.sessionVersionForRefreshToken(email, refreshToken);
+            if (sessionVersion == null) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid refresh token"));
             }
 
-            String newAccessToken = jwtUtil.generateAccessToken(email);
+            String newAccessToken = jwtUtil.generateAccessToken(email, sessionVersion);
             return ResponseEntity.ok(Map.of("accessToken", newAccessToken));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Token refresh failed"));

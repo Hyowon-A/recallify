@@ -18,20 +18,17 @@ export default function ProfileModal({
   setUser: (u: { name: string; email: string }) => void;
 }) {
   const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [editable, setEditable] = useState(false);
 
-  const [emailError, setEmailError] = useState("");
   const [currentPwError, setCurrentPwError] = useState("");
   const [newPwError, setNewPwError] = useState("");
   const [confirmPwError, setConfirmPwError] = useState("");
   const [nameError, setNameError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
 
   const { t } = useTranslation();
@@ -43,10 +40,6 @@ export default function ProfileModal({
     setName(v);
     if (nameError) setNameError("");
   }
-  const onEmailChange = (v: string) => {
-    setEmail(v);
-    if (emailError) setEmailError("");
-  };
   const onCurrentPwChange = (v: string) => {
     setCurrentPassword(v);
     if (currentPwError) setCurrentPwError("");
@@ -62,7 +55,6 @@ export default function ProfileModal({
 
   useEffect(() => {
     setName(user.name);
-    setEmail(user.email);
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -91,7 +83,6 @@ export default function ProfileModal({
 
     const body: {
       name?: string;
-      email?: string;
       currentPassword?: string;
       newPassword?: string;
     } = {};
@@ -100,11 +91,12 @@ export default function ProfileModal({
       setNameError("Please enter your name.");
       valid = false;
     }
-    if (!emailRegex.test(email)) {
-      setEmailError("Please enter a valid email.");
-      valid = false;
-    }
-    if (newPassword.trim()) {
+    const changingPassword = Boolean(newPassword.trim());
+    if (changingPassword) {
+      if (!currentPassword.trim()) {
+        setCurrentPwError("Please enter your current password.");
+        valid = false;
+      }
       // validate new password only if provided
       if (!passwordRegex.test(newPassword)) {
         setNewPwError("Password must be 10+ characters with one capital letter and one number.");
@@ -114,20 +106,13 @@ export default function ProfileModal({
         setConfirmPwError("New passwords do not match.");
         valid = false;
       }
-      if (!currentPassword.trim()) {
-        setCurrentPwError("Please enter your current password.");
-        valid = false;
-      }
     }
     if (!valid) return; // X call API if there is an error
 
     if (name.trim() !== user.name) {
       body.name = name;
     }
-    if (email !== user.email) {
-      body.email = email;
-    }
-    if (newPassword.trim()) {
+    if (changingPassword) {
       body.currentPassword = currentPassword;
       body.newPassword = newPassword;
     }
@@ -144,13 +129,11 @@ export default function ProfileModal({
       body: JSON.stringify(body),
     });
 
-    // Catch email duplicate and wrong password
+    // Show server validation errors beside the relevant field.
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (data?.error) {
-        if (data.error.includes("Email")) {
-          setEmailError(data.error);
-        } else if (data.error.includes("password")) {
+        if (data.error.toLowerCase().includes("password")) {
           setCurrentPwError(data.error);
         } else {
           alert(data.error);
@@ -162,10 +145,10 @@ export default function ProfileModal({
     }
 
     if (data?.name) setName(data.name);
-    if (data?.email) setEmail(data.email);
+    if (data?.accessToken) localStorage.setItem("token", data.accessToken);
+    if (data?.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
     localStorage.setItem("name", data.name);
     localStorage.setItem("email", data.email);
-    if (data?.token) localStorage.setItem("token", data.token);
 
     setUser({ name: data.name, email: data.email });
 
@@ -177,7 +160,6 @@ export default function ProfileModal({
 
     // Clear all error messages
     setNameError("");
-    setEmailError("");
     setCurrentPwError("");
     setNewPwError("");
     setConfirmPwError("");
@@ -196,11 +178,9 @@ export default function ProfileModal({
 
         // Revert fields to original user values
         setName(user.name);
-        setEmail(user.email);
 
         // Clear all error messages
         setNameError("");
-        setEmailError("");
         setCurrentPwError("");
         setNewPwError("");
         setConfirmPwError("");
@@ -258,13 +238,11 @@ export default function ProfileModal({
         <div>
           <label htmlFor="pf-email" className="mb-1.5 mt-4 block text-sm font-semibold text-slate-800">{(t("profile.email"))}</label>
           <input id="pf-email"
-            disabled={!editable}
+            disabled
             type="email"
             className={fieldCls}
-            value={email}
-            onChange={(e) => onEmailChange(e.target.value)}
+            value={user.email}
           />
-          {emailError && <p role="alert" className="mt-1.5 text-sm text-red-700">{emailError}</p>}
         </div>
 
         {/* --- Password section --- */}

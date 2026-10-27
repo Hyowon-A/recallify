@@ -60,8 +60,8 @@ class SetMetadataAuthorizationIT {
         setRepository.saveAndFlush(privateSet);
         setRepository.saveAndFlush(publicSet);
 
-        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getEmail());
-        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail());
+        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getEmail(), owner.getSessionVersion());
+        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail(), viewer.getSessionVersion());
         privateSetId = privateSet.getId();
         publicSetId = publicSet.getId();
     }
