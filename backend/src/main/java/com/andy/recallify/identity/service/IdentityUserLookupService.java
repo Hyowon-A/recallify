@@ -19,4 +19,11 @@ public class IdentityUserLookupService implements IdentityUserLookup {
                 .map(User::getId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
+
+    @Override
+    public boolean isSessionVersionCurrent(String email, long sessionVersion) {
+        return userRepository.findByEmail(email)
+                .map(user -> user.getSessionVersion() == sessionVersion)
+                .orElse(false);
+    }
 }

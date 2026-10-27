@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 
 @Component
@@ -18,10 +19,11 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(jwtSecretKey.getBytes());
     }
 
-    public String generateAccessToken(String email) {
+    public String generateAccessToken(String email, long sessionVersion) {
         long EXPIRATION_TIME = 1000 * 60 * 15; // 15 minutes
         return Jwts.builder()
                 .subject(email)
+                .claim("session_version", sessionVersion)
                 .claim("token_type", "access")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
@@ -33,6 +35,7 @@ public class JwtUtil {
         long EXPIRATION_TIME = 1000L * 60 * 60 * 24 * 7; // 7 days
         return Jwts.builder()
                 .subject(email)
+                .id(UUID.randomUUID().toString())
                 .claim("token_type", "refresh")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
@@ -47,6 +50,16 @@ public class JwtUtil {
                 .parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
+    }
+
+    public Long extractSessionVersion(String token) {
+        Object version = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .get("session_version");
+        return version instanceof Number number ? number.longValue() : null;
     }
 
     public boolean isAccessToken(String token) {

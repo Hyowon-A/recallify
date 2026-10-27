@@ -87,6 +87,7 @@ public class UserService {
         if (user.getName() == null || user.getName().isBlank()) user.setName(displayName);
         user.setPassword(hashPassword(UUID.randomUUID().toString()));
         user.setRefreshToken(null);
+        user.incrementSessionVersion();
         try {
             return userRepository.save(user);
         } catch (DataIntegrityViolationException e) { // concurrent first sign-in
@@ -99,30 +100,30 @@ public class UserService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        if (request.email() != null && !request.email().trim().isEmpty()) {
-            String newEmail = request.email().trim();
-            if (!newEmail.equals(user.getEmail()) && userRepository.findByEmail(newEmail).isPresent()) {
-                throw new IllegalArgumentException("Email is already registered.");
+        String newEmail = request.email() == null ? "" : request.email().trim();
+        if (!newEmail.isEmpty() && !newEmail.equals(user.getEmail())) {
+            throw new IllegalArgumentException("Email changes are not allowed.");
+        }
+        boolean changingPassword = request.newPassword() != null && !request.newPassword().trim().isEmpty();
+        if (changingPassword) {
+            if (request.currentPassword() == null || request.currentPassword().trim().isEmpty()) {
+                throw new IllegalArgumentException("Current password is required to change password.");
             }
-            user.setEmail(newEmail);
+            if (!matches(request.currentPassword(), user.getPassword())) {
+                throw new IllegalArgumentException("Incorrect current password.");
+            }
         }
 
         if (request.name() != null && !request.name().trim().isEmpty()) {
             user.setName(request.name().trim());
         }
 
-        if (request.newPassword() != null && !request.newPassword().trim().isEmpty()) {
+        if (changingPassword) {
             String newPassword = request.newPassword().trim();
             requireValidPassword(newPassword);
-            if (request.currentPassword() == null || request.currentPassword().trim().isEmpty()) {
-                throw new IllegalArgumentException("Current password is required to change password.");
-            }
-
-            if (!matches(request.currentPassword(), user.getPassword())) {
-                throw new IllegalArgumentException("Incorrect current password.");
-            }
-
             user.setPassword(hashPassword(newPassword));
+            user.setRefreshToken(null);
+            user.incrementSessionVersion();
         }
         userRepository.save(user);
         return user;
@@ -200,6 +201,8 @@ public class UserService {
         }
 
         user.setPassword(hashPassword(normalizedPassword));
+        user.setRefreshToken(null);
+        user.incrementSessionVersion();
         resetCode.setUsed(true);
         return true;
     }
@@ -234,10 +237,11 @@ public class UserService {
         userRepository.save(user);
     }
 
-    public boolean isRefreshTokenValid(String email, String token) {
+    public Long sessionVersionForRefreshToken(String email, String token) {
         return userRepository.findByEmail(email)
-                .map(u -> token.equals(u.getRefreshToken()))
-                .orElse(false);
+                .filter(user -> token != null && token.equals(user.getRefreshToken()))
+                .map(User::getSessionVersion)
+                .orElse(null);
     }
 
     @Transactional

@@ -18,3 +18,9 @@ repos:
         entry: bash -c 'cd frontend && npx eslint "${@#frontend/}"' --
         language: system
         files: ^frontend/.*\.(ts|tsx|js)$
+      - id: all-tests
+        name: all tests
+        entry: bash -c 'cd backend && ./mvnw --batch-mode --no-transfer-progress verify && cd ../frontend && npm test'
+        language: system
+        pass_filenames: false
+        always_run: true

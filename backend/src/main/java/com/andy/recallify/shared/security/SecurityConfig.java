@@ -1,5 +1,6 @@
 package com.andy.recallify.shared.security;
 
+import com.andy.recallify.identity.api.IdentityUserLookup;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,9 +28,11 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtUtil jwtUtil;
+    private final IdentityUserLookup identityUserLookup;
 
-    public SecurityConfig(JwtUtil jwtUtil) {
+    public SecurityConfig(JwtUtil jwtUtil, IdentityUserLookup identityUserLookup) {
         this.jwtUtil = jwtUtil;
+        this.identityUserLookup = identityUserLookup;
     }
 
     @Bean
@@ -51,7 +54,7 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new JwtAuthFilter(jwtUtil), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthFilter(jwtUtil, identityUserLookup), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
