@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -40,25 +40,28 @@ public class StudyProgressService implements StudyProgressApi {
 
     @Override @Transactional(readOnly = true)
     public Map<Long, StudyItemProgress> progress(StudyKind kind, List<Long> ids) {
+        Instant now = Instant.now();
         return switch (kind) {
             case MCQ -> mcqRepository.findAllByMcqIdIn(ids).stream()
-                    .collect(Collectors.toMap(McqSRS::getMcqId, this::progress));
+                    .collect(Collectors.toMap(McqSRS::getMcqId, srs -> progress(srs, now)));
             case FLASHCARD -> flashcardRepository.findAllByFlashcardIdIn(ids).stream()
-                    .collect(Collectors.toMap(FlashcardSRS::getFlashcardId, this::progress));
+                    .collect(Collectors.toMap(FlashcardSRS::getFlashcardId, srs -> progress(srs, now)));
         };
     }
 
     @Override @Transactional
     public void review(StudyKind kind, Long id, int grade) {
+        SrsScheduler.validateGrade(grade);
+        Instant now = Instant.now();
         switch (kind) {
             case MCQ -> {
                 McqSRS srs = mcqRepository.findByMcqId(id).orElseThrow(() -> new IllegalArgumentException("MCQ not found"));
-                applyReview(srs, grade);
+                applyReview(srs, grade, now);
                 mcqRepository.save(srs);
             }
             case FLASHCARD -> {
                 FlashcardSRS srs = flashcardRepository.findByFlashcardId(id).orElseThrow(() -> new IllegalArgumentException("Flashcard not found"));
-                applyReview(srs, grade);
+                applyReview(srs, grade, now);
                 flashcardRepository.save(srs);
             }
         }
@@ -80,43 +83,16 @@ public class StudyProgressService implements StudyProgressApi {
         scoreRepository.deleteAllBySetId(setId);
     }
 
-    private StudyItemProgress progress(SrsItem srs) {
-        String state = srs.getLastReviewedAt() == null ? "newC"
-                : srs.getRepetitions() <= 2 ? "learn"
-                : srs.getNextReviewAt() != null && srs.getNextReviewAt().before(Timestamp.valueOf(LocalDateTime.now())) ? "due" : "";
-        return new StudyItemProgress(srs.getInterval_hours(), srs.getEf(), srs.getRepetitions(), state);
+    private StudyItemProgress progress(SrsItem srs, Instant now) {
+        return new StudyItemProgress(srs.getInterval_hours(), srs.getEf(), srs.getRepetitions(), SrsScheduler.state(srs, now));
     }
 
-    private void applyReview(SrsItem srs, int grade) {
-        Review result = estimate(grade, srs.getInterval_hours(), srs.getEf(), srs.getRepetitions());
+    private void applyReview(SrsItem srs, int grade, Instant now) {
+        SrsScheduler.Review result = SrsScheduler.review(grade, srs.getInterval_hours(), srs.getEf(), srs.getRepetitions());
         srs.setInterval_hours(result.intervalHours());
-        srs.setEf(result.ef());
+        srs.setEf(result.ease());
         srs.setRepetitions(result.repetitions());
-        srs.setLastReviewedAt(Timestamp.valueOf(LocalDateTime.now()));
-        srs.setNextReviewAt(Timestamp.valueOf(LocalDateTime.now().plusMinutes(Math.round(result.intervalHours() * 60))));
+        srs.setLastReviewedAt(Timestamp.from(now));
+        srs.setNextReviewAt(Timestamp.from(now.plusSeconds(Math.round(result.intervalHours() * 3600d))));
     }
-
-    private Review estimate(int grade, float intervalHours, float ef, int repetitions) {
-        int nextRepetitions = repetitions;
-        double nextEf = ef;
-        double nextInterval;
-        if (grade < 2) {
-            nextInterval = repetitions == 0 ? 1 : 24;
-            nextRepetitions = 0;
-            nextEf = Math.max(1.3, ef - 0.2);
-        } else {
-            nextRepetitions++;
-            if (nextRepetitions == 1) nextInterval = grade == 2 ? 12 : grade == 3 ? 24 : 48;
-            else if (nextRepetitions == 2) nextInterval = grade == 2 ? 72 : grade == 3 ? 144 : 288;
-            else {
-                nextInterval = intervalHours * nextEf;
-                if (grade == 2) nextInterval *= 0.8;
-                else if (grade == 4) nextInterval *= 1.3;
-            }
-            nextEf = Math.max(1.3, ef + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
-        }
-        return new Review((float) Math.min(nextInterval, 1440), (float) nextEf, nextRepetitions);
-    }
-
-    private record Review(float intervalHours, float ef, int repetitions) {}
 }
