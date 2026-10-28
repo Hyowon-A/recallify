@@ -58,7 +58,7 @@ public class GeminiService {
         timeouts.setConnectTimeout(Duration.ofSeconds(10));
         timeouts.setReadTimeout(Duration.ofSeconds(90));
         this.restClient = RestClient.builder().requestFactory(timeouts).build();
-        this.apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+        this.apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
         this.batchSize = batchSize;
         this.maxBatches = maxBatches;
         this.maxQuestions = maxQuestions;
