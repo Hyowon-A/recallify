@@ -45,6 +45,8 @@ class SetMetadataAuthorizationIT {
     private String viewerToken;
     private Long privateSetId;
     private Long publicSetId;
+    private String privateSetPublicId;
+    private String publicSetPublicId;
 
     @BeforeEach
     void createOwnerViewerAndSets() {
@@ -64,6 +66,8 @@ class SetMetadataAuthorizationIT {
         viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail(), viewer.getSessionVersion());
         privateSetId = privateSet.getId();
         publicSetId = publicSet.getId();
+        privateSetPublicId = privateSet.getPublicId().toString();
+        publicSetPublicId = publicSet.getPublicId().toString();
     }
 
     @Test
@@ -72,9 +76,18 @@ class SetMetadataAuthorizationIT {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.isOwner").value(true))
+                .andExpect(jsonPath("$.id").value(privateSetPublicId))
                 .andExpect(jsonPath("$.folderTitle").value("Owner's private folder"));
 
+        mockMvc.perform(get("/api/set/meta/{id}", privateSetPublicId).header("Authorization", ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(privateSetPublicId));
+
         mockMvc.perform(get("/api/set/meta/{id}", privateSetId).header("Authorization", viewerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(get("/api/set/meta/{id}", privateSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(""));
 
@@ -84,6 +97,10 @@ class SetMetadataAuthorizationIT {
                 .andExpect(jsonPath("$.folderId").value(nullValue()))
                 .andExpect(jsonPath("$.folderTitle").value(nullValue()))
                 .andExpect(jsonPath("$.folderPublicId").value(nullValue()));
+
+        mockMvc.perform(get("/api/set/meta/{id}", publicSetPublicId).header("Authorization", viewerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(publicSetPublicId));
 
         mockMvc.perform(get("/api/set/meta/{id}", Long.MAX_VALUE).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound())

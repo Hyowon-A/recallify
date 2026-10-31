@@ -43,7 +43,7 @@ type Deck = {
 };
 
 type ApiDeck = {
-  id: string | number;
+  id: string;
   title: string;
   count?: number;
   isPublic?: boolean;

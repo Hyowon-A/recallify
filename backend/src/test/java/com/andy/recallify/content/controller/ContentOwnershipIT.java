@@ -57,7 +57,8 @@ class ContentOwnershipIT {
     private String ownerToken;
     private String viewerToken;
     private Long privateSetId;
-    private Long publicSetId;
+    private String privateSetPublicId;
+    private String publicSetPublicId;
     private Long flashcardId;
     private Long mcqId;
     private Long viewerFolderId;
@@ -89,7 +90,8 @@ class ContentOwnershipIT {
         ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getEmail(), owner.getSessionVersion());
         viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail(), viewer.getSessionVersion());
         privateSetId = privateSet.getId();
-        publicSetId = publicSet.getId();
+        privateSetPublicId = privateSet.getPublicId().toString();
+        publicSetPublicId = publicSet.getPublicId().toString();
         flashcardId = flashcard.getId();
         mcqId = mcq.getId();
         viewerFolderId = viewerFolder.getId();
@@ -97,20 +99,23 @@ class ContentOwnershipIT {
 
     @Test
     void contentReadsAndSrsUpdatesEnforceOwnershipAndPublicVisibility() throws Exception {
-        mockMvc.perform(get("/api/flashcard/get/{id}", privateSetId).header("Authorization", ownerToken))
+        mockMvc.perform(get("/api/flashcard/get/{id}", privateSetPublicId).header("Authorization", ownerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/flashcard/get/{id}", privateSetId).header("Authorization", viewerToken))
+        mockMvc.perform(get("/api/flashcard/get/{id}", privateSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/flashcard/get/{id}", publicSetId).header("Authorization", viewerToken))
+        mockMvc.perform(get("/api/flashcard/get/{id}", publicSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/flashcard/get/{id}", Long.MAX_VALUE).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound());
-
-        mockMvc.perform(get("/api/mcq/get/{id}", privateSetId).header("Authorization", ownerToken))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/api/mcq/get/{id}", privateSetId).header("Authorization", viewerToken))
+        // Legacy numeric ids only resolve on /api/set/meta (for old bookmarks), not here.
+        mockMvc.perform(get("/api/flashcard/get/{id}", privateSetId).header("Authorization", ownerToken))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/mcq/get/{id}", publicSetId).header("Authorization", viewerToken))
+
+        mockMvc.perform(get("/api/mcq/get/{id}", privateSetPublicId).header("Authorization", ownerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/mcq/get/{id}", privateSetPublicId).header("Authorization", viewerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/mcq/get/{id}", publicSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/mcq/get/{id}", Long.MAX_VALUE).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound());
@@ -132,31 +137,33 @@ class ContentOwnershipIT {
     @Test
     void scoreCopyAndGenerationRoutesEnforceAccessBeforeSideEffects() throws Exception {
         mockMvc.perform(post("/api/score/store").header("Authorization", viewerToken)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"setId\":%d,\"score\":7}".formatted(privateSetId)))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"setId\":\"%s\",\"score\":7}".formatted(privateSetPublicId)))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/score/store").header("Authorization", ownerToken)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"setId\":%d,\"score\":7}".formatted(privateSetId)))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"setId\":\"%s\",\"score\":7}".formatted(privateSetPublicId)))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/score/get/{id}", privateSetId).header("Authorization", viewerToken))
+        mockMvc.perform(get("/api/score/get/{id}", privateSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/score/get/{id}", privateSetId).header("Authorization", ownerToken))
+        mockMvc.perform(get("/api/score/get/{id}", privateSetPublicId).header("Authorization", ownerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/score/get/{id}", publicSetId).header("Authorization", viewerToken))
+        mockMvc.perform(get("/api/score/get/{id}", publicSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/score/get/{id}", Long.MAX_VALUE).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/score/get/{id}", privateSetId).header("Authorization", ownerToken))
+                .andExpect(status().isNotFound());
 
         String copyRequest = "{\"folderId\":%d}".formatted(viewerFolderId);
-        mockMvc.perform(post("/api/set/copy/{id}", privateSetId).header("Authorization", viewerToken)
+        mockMvc.perform(post("/api/set/copy/{id}", privateSetPublicId).header("Authorization", viewerToken)
                         .contentType(MediaType.APPLICATION_JSON).content(copyRequest))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/set/copy/{id}", publicSetId).header("Authorization", viewerToken)
+        mockMvc.perform(post("/api/set/copy/{id}", publicSetPublicId).header("Authorization", viewerToken)
                         .contentType(MediaType.APPLICATION_JSON).content(copyRequest))
                 .andExpect(status().isOk());
 
         MockMultipartFile file = new MockMultipartFile("file", "notes.pdf", "application/pdf", new byte[]{1});
         mockMvc.perform(multipart("/api/mcq/generate-from-pdf")
-                        .file(file).param("setId", privateSetId.toString()).param("count", "1").param("level", "easy")
+                        .file(file).param("setId", privateSetPublicId).param("count", "1").param("level", "easy")
                         .header("Authorization", viewerToken))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(generationApi);

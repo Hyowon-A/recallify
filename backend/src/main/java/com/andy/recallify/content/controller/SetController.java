@@ -32,7 +32,7 @@ public class SetController {
             @AuthenticationPrincipal String email
     ) {
         try {
-            Long setId = setService.createSet(request.title(), request.isPublic(), request.folderId(), email);
+            String setId = setService.createSet(request.title(), request.isPublic(), request.folderId(), email);
             return ResponseEntity.ok().body(Map.of(
                     "id", setId
             ));
@@ -62,7 +62,7 @@ public class SetController {
     }
 
     @GetMapping("/meta/{setId}")
-    public ResponseEntity<?> getSetMetadata(@PathVariable Long setId, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> getSetMetadata(@PathVariable String setId, @AuthenticationPrincipal String email) {
         try {
             SetDto meta = setService.getSetById(setId, email);
             return ResponseEntity.ok(meta);
@@ -75,7 +75,7 @@ public class SetController {
 
     @DeleteMapping("/delete/{setId}")
     public ResponseEntity<?> deleteSet(
-            @PathVariable Long setId,
+            @PathVariable String setId,
             @AuthenticationPrincipal String email
     ) {
         try {
@@ -105,12 +105,12 @@ public class SetController {
 
     @PostMapping("/copy/{sourceSetId}")
     public ResponseEntity<?> copySet(
-            @PathVariable Long sourceSetId,
+            @PathVariable String sourceSetId,
             @RequestBody CopySetRequest request,
             @AuthenticationPrincipal String email
     ) {
         try {
-            Long newSetId = setService.copySet(sourceSetId, request.folderId(), email);
+            String newSetId = setService.copySet(sourceSetId, request.folderId(), email);
             return ResponseEntity.ok(Map.of("id", newSetId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();

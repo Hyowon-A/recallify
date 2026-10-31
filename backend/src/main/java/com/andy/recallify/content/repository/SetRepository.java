@@ -5,10 +5,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface SetRepository extends JpaRepository<Set, Long> {
 
-    Optional<Set> findById(Long id);
+    Optional<Set> findByPublicId(UUID publicId);
 
     List<Set> findAllByIsPublicTrue();
 

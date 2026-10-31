@@ -144,26 +144,6 @@ public class FolderService {
         }
     }
 
-    @Transactional
-    public void moveSetToFolder(Long setId, Long folderId, String email) {
-        if (setId == null) {
-            throw new IllegalArgumentException("Set id is required.");
-        }
-        Set set = setRepository.findById(setId)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
-        setService.assertSetOwner(set, email);
-
-        if (folderId == null) {
-            throw new IllegalArgumentException("Folder id is required.");
-        }
-
-        Long userId = requireUserId(email);
-
-        Folder folder = folderRepository.findByIdAndUserId(folderId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
-        set.setFolder(folder);
-    }
-
     @Transactional(readOnly = true)
     public List<SetDto> getSetsInFolder(Long folderId, String email) {
         if (folderId == null) {

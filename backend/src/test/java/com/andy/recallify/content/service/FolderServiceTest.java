@@ -219,60 +219,12 @@ class FolderServiceTest {
     }
 
     @Test
-    void moveSetToFolderMovesOwnedSet() {
-        User user = user();
-        Set set = set(2L, user, null);
-        Folder folder = folder(3L, false);
-        when(setRepository.findById(2L)).thenReturn(Optional.of(set));
-        when(identityUserLookup.requireIdByEmail(user.getEmail())).thenReturn(user.getId());
-        when(folderRepository.findByIdAndUserId(3L, user.getId())).thenReturn(Optional.of(folder));
-
-        folderService.moveSetToFolder(2L, 3L, user.getEmail());
-
-        assertThat(set.getFolder()).isSameAs(folder);
-    }
-
-    @Test
-    void moveSetToFolderRejectsMissingIdsRecordsAndNonOwner() {
-        assertThatThrownBy(() -> folderService.moveSetToFolder(null, 1L, "user@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Set id is required.");
-        when(setRepository.findById(2L)).thenThrow(new IllegalArgumentException("Set not found"));
-        assertThatThrownBy(() -> folderService.moveSetToFolder(2L, 1L, "user@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
-
-        Set owned = set(2L, user(), null);
-        when(setRepository.findById(3L)).thenReturn(Optional.of(owned));
-        doThrow(new SecurityException("Forbidden")).when(setService).assertSetOwner(owned, "other@example.com");
-        assertThatThrownBy(() -> folderService.moveSetToFolder(3L, 1L, "other@example.com"))
-                .isInstanceOf(SecurityException.class).hasMessage("Forbidden");
-
-        when(setRepository.findById(4L)).thenReturn(Optional.of(set(4L, user(), null)));
-        assertThatThrownBy(() -> folderService.moveSetToFolder(4L, null, "user@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Folder id is required.");
-    }
-
-    @Test
-    void moveSetToFolderRejectsMissingUserOrFolder() {
-        Set set = set(2L, user(), null);
-        when(setRepository.findById(2L)).thenReturn(Optional.of(set));
-        when(identityUserLookup.requireIdByEmail("missing@example.com")).thenThrow(new IllegalArgumentException("User not found"));
-        assertThatThrownBy(() -> folderService.moveSetToFolder(2L, 3L, "missing@example.com"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
-
-        User user = user();
-        when(identityUserLookup.requireIdByEmail(user.getEmail())).thenReturn(user.getId());
-        when(folderRepository.findByIdAndUserId(3L, user.getId())).thenThrow(new IllegalArgumentException("Folder not found"));
-        assertThatThrownBy(() -> folderService.moveSetToFolder(2L, 3L, user.getEmail()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Folder not found");
-    }
-
-    @Test
     void getSetsInFolderDelegatesSummaryForOwnedFolder() {
         User user = user();
         Folder folder = folder(1L, false);
         Set set = set(2L, user, folder);
         List<Set> sets = List.of(set);
-        List<SetDto> summaries = List.of(new SetDto(2L, "Set", false, 1, "MCQ", true, 1, 0, 0));
+        List<SetDto> summaries = List.of(new SetDto("opaque-id", "Set", false, 1, "MCQ", true, 1, 0, 0));
         when(identityUserLookup.requireIdByEmail(user.getEmail())).thenReturn(user.getId());
         when(folderRepository.findByIdAndUserId(1L, user.getId())).thenReturn(Optional.of(folder));
         when(setRepository.findAllByFolderIdAndUserId(1L, user.getId())).thenReturn(sets);
