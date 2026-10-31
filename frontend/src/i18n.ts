@@ -103,7 +103,12 @@ const resources = {
         selected: "Selected: ",
         questions: "Questions",
         generate: {mcq: "Generate MCQs", flashcard: "Generate Flashcards", loading: "Generating...", failed: "Couldn't generate your set. Please try again.", duplicateTitle: "You already have a set with this title."},
-        loadingMsg: "Extracting, chunking and generating questions…",
+        stage: {
+          reading: "Reading your PDF…",
+          planning: "Picking the key topics…",
+          writing: "Writing your questions…",
+          finishing: "Almost done, checking for duplicates…",
+        },
         titleMissing: "Please enter a set title.",
         fileMissing: "Please upload a file.",
         level: {easy: "Easy", normal: "Normal", hard: "Hard"}
@@ -242,7 +247,12 @@ const resources = {
         selected: "선택된 파일 : ",
         questions: "문제 수",
         generate: {mcq: "객관식 문제 생성하기", flashcard: "플래시카드 생성하기", loading: "문제 생성 중", failed: "세트를 생성하지 못했습니다. 다시 시도해 주세요.", duplicateTitle: "이미 같은 이름의 세트가 있습니다."},
-        loadingMsg: "텍스트 추출, 분할 및 문제 생성 중...",
+        stage: {
+          reading: "PDF를 읽는 중…",
+          planning: "핵심 주제를 고르는 중…",
+          writing: "문제를 만드는 중…",
+          finishing: "거의 다 됐어요. 중복을 확인하는 중…",
+        },
         titleMissing: "세트 이름을 입력해주세요.",
         fileMissing: "파일을 업로드해주세요.",
         level: {easy: "쉬움", normal: "보통", hard: "어려움"}

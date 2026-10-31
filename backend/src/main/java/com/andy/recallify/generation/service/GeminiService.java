@@ -7,6 +7,8 @@ import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.en.EnglishAnalyzer;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -30,9 +32,12 @@ import java.util.concurrent.Executors;
 
 @Service
 public class GeminiService {
+    private static final Logger log = LoggerFactory.getLogger(GeminiService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Analyzer LUCENE_ANALYZER = new EnglishAnalyzer();
     private static final double DUPLICATE_SIMILARITY_THRESHOLD = 0.80;
+    // Target size of one numbered segment the topic planner can point at.
+    private static final int SEGMENT_CHARS = 800;
 
     private final String apiKey;
     private final RestClient restClient;
@@ -40,18 +45,24 @@ public class GeminiService {
     private final int batchSize;
     private final int maxBatches;
     private final int maxQuestions;
+    // Run generation batches concurrently; switched off only by GenerationBenchmark to compare.
+    boolean parallelBatches = true;
 
     public GeminiService(
             @Value("${gemini.api-key}") String apiKey,
-            @Value("${generation.mcq.batch-size:5}") int batchSize,
-            @Value("${generation.mcq.max-batches:6}") int maxBatches,
-            @Value("${generation.mcq.max-questions:30}") int maxQuestions
+            @Value("${generation.mcq.batch-size:10}") int batchSize,
+            @Value("${generation.mcq.max-batches:2}") int maxBatches,
+            @Value("${generation.mcq.max-questions:20}") int maxQuestions
     ) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("Missing GEMINI_API_KEY environment variable!");
         }
         if (batchSize < 1 || maxBatches < 1 || maxQuestions < 1) {
             throw new IllegalStateException("MCQ generation batch settings must be positive.");
+        }
+        if ((long) batchSize * maxBatches < maxQuestions) {
+            // Otherwise a max-size request would leave questions for the refill call to make up.
+            throw new IllegalStateException("batch-size x max-batches must cover max-questions.");
         }
         this.apiKey = apiKey;
         var timeouts = new SimpleClientHttpRequestFactory();
@@ -64,32 +75,41 @@ public class GeminiService {
         this.maxQuestions = maxQuestions;
     }
 
+    /**
+     * Call budget per request: 1 topic-planning call (skipped for a single batch), one
+     * generation call per batch (max 2 by default), and at most 1 refill call.
+     */
     public String generateMcqs(String inputText, Long count, String level) throws Exception {
         int targetCount = normalizeTargetCount(count);
         int batchCount = Math.min(maxBatches, (int) Math.ceil((double) targetCount / batchSize));
-        List<String> topics = extractTopics(inputText, batchCount);
-        if (topics.isEmpty()) {
-            topics = Collections.nCopies(batchCount, "General coverage");
-        }
+        long startNs = System.nanoTime();
+        List<TopicChunk> plan = planTopics(inputText, batchCount, batchSize);
+        long planMs = msSince(startNs);
+        long batchesStartNs = System.nanoTime();
+        // Each batch writes only its own slot; join() makes the writes visible here.
+        long[] batchMs = new long[batchCount];
 
         LinkedHashMap<String, Map<String, Object>> unique = new LinkedHashMap<>();
         List<LexicalSignature> lexicalSignatures = new ArrayList<>();
-        ExecutorService executor = Executors.newFixedThreadPool(batchCount);
+        ExecutorService executor = Executors.newFixedThreadPool(parallelBatches ? batchCount : 1);
         try {
             List<CompletableFuture<List<Map<String, Object>>>> futures = new ArrayList<>();
             int remaining = targetCount;
             for (int i = 0; i < batchCount && remaining > 0; i++) {
                 int requestedInBatch = Math.min(batchSize, remaining);
-                int batchNumber = i + 1;
-                String topic = topics.get(i % topics.size());
+                TopicChunk chunk = plan.get(i);
+                int slot = i;
                 remaining -= requestedInBatch;
 
                 futures.add(CompletableFuture.supplyAsync(() -> {
+                    long batchStartNs = System.nanoTime();
                     try {
-                        String batchJson = generateMcqsForTopic(inputText, requestedInBatch, level, topic, batchNumber, batchCount);
+                        String batchJson = generateMcqsForTopic(chunk.text(), requestedInBatch, level, chunk.topic(), List.of());
                         return parseJsonArray(batchJson);
                     } catch (Exception e) {
                         throw new CompletionException(e);
+                    } finally {
+                        batchMs[slot] = msSince(batchStartNs);
                     }
                 }, executor));
             }
@@ -109,19 +129,28 @@ public class GeminiService {
             executor.shutdown();
         }
 
+        long batchesWallMs = msSince(batchesStartNs);
+        int uniqueAfterBatches = unique.size();
+        long refillMs = 0;
         int missing = targetCount - unique.size();
         if (missing > 0) {
-            for (int i = 0; i < missing; i++) {
-                String topic = topics.get(i % topics.size()) + " (new angle)";
-                String refillJson = generateMcqsForTopic(inputText, 1, level, topic, i + 1, missing);
-                for (Map<String, Object> mcq : parseJsonArray(refillJson)) {
-                    tryAddUniqueMcq(mcq, unique, lexicalSignatures);
-                }
-                if (unique.size() >= targetCount) {
-                    break;
-                }
+            long refillStartNs = System.nanoTime();
+            // Single refill over the whole text that knows what is already covered; ask for a
+            // couple extra because some answers may still be dropped as near-duplicates.
+            List<String> covered = unique.values().stream()
+                    .map(mcq -> String.valueOf(mcq.get("question")))
+                    .toList();
+            String refillJson = generateMcqsForTopic(inputText, missing + 2, level, "Concepts not covered yet", covered);
+            for (Map<String, Object> mcq : parseJsonArray(refillJson)) {
+                tryAddUniqueMcq(mcq, unique, lexicalSignatures);
             }
+            refillMs = msSince(refillStartNs);
         }
+
+        log.info("MCQ generation: requested={} plan={}ms{} batches={}ms wall {} parallel={} uniqueAfterBatches={} refill={} total={}ms",
+                targetCount, planMs, batchCount > 1 ? "" : " (skipped)", batchesWallMs,
+                java.util.Arrays.toString(batchMs), parallelBatches, uniqueAfterBatches,
+                missing > 0 ? refillMs + "ms (needed " + missing + ")" : "none", msSince(startNs));
 
         if (unique.size() < targetCount) {
             throw new RuntimeException("Could not generate enough unique MCQs. Needed " + targetCount + ", got " + unique.size());
@@ -175,6 +204,10 @@ public class GeminiService {
         return callGemini(prompt, "Failed to generate flashcards");
     }
 
+    private static long msSince(long startNs) {
+        return (System.nanoTime() - startNs) / 1_000_000;
+    }
+
     private int normalizeTargetCount(Long count) {
         if (count == null || count < 1) {
             throw new IllegalArgumentException("Question count must be at least 1.");
@@ -185,57 +218,110 @@ public class GeminiService {
         return count.intValue();
     }
 
-    private List<String> extractTopics(String inputText, int topicCount) {
+    /**
+     * Splits the lecture into numbered segments and asks Gemini for one topic plus a
+     * contiguous segment range per batch. Gemini returns only indices, so each batch gets
+     * an exact excerpt of the original text without the model echoing it back.
+     */
+    List<TopicChunk> planTopics(String inputText, int topicCount, int questionsPerTopic) {
+        List<String> segments = segment(inputText);
+        if (topicCount <= 1 || segments.size() <= 1) {
+            return Collections.nCopies(topicCount, new TopicChunk("Key concepts", inputText));
+        }
+
+        List<TopicChunk> plan = new ArrayList<>();
         try {
-            String prompt = """
-                    Extract exactly %d distinct, high-level topics from the lecture content.
-                    Return a JSON array of plain strings only.
-                    No markdown, no extra text.
-
-                    Lecture content:
-                    %s
-                    """.formatted(topicCount, inputText);
-
-            String response = callGemini(prompt, "Failed to extract topics");
-            JsonNode node = MAPPER.readTree(response);
-            if (!node.isArray() || node.isEmpty()) {
-                return fallbackTopics(inputText, topicCount);
+            StringBuilder numbered = new StringBuilder();
+            for (int i = 0; i < segments.size(); i++) {
+                numbered.append('[').append(i).append("] ").append(segments.get(i)).append("\n\n");
             }
+            String prompt = """
+                    The lecture below is split into numbered segments [0]..[%d].
+                    Group it into exactly %d distinct topics for quiz generation.
+                    Each topic is one contiguous segment range with enough material for about %d questions.
+                    Ranges should not overlap and together should cover the important material.
 
-            List<String> topics = new ArrayList<>();
-            for (JsonNode child : node) {
-                if (child.isTextual() && !child.asText().isBlank()) {
-                    topics.add(child.asText().trim());
+                    Return a JSON array only, no markdown:
+                    [{"topic": "short topic name", "start": 0, "end": 3}]
+                    start and end are inclusive segment numbers.
+
+                    Lecture segments:
+                    %s
+                    """.formatted(segments.size() - 1, topicCount, questionsPerTopic, numbered);
+
+            JsonNode node = MAPPER.readTree(callGemini(prompt, "Failed to plan topics"));
+            if (node.isArray()) {
+                for (JsonNode item : node) {
+                    int start = item.path("start").asInt(-1);
+                    int end = item.path("end").asInt(-1);
+                    String topic = item.path("topic").asText("").trim();
+                    if (start < 0 || end < start || end >= segments.size() || topic.isEmpty()) {
+                        continue;
+                    }
+                    plan.add(new TopicChunk(topic, String.join("\n", segments.subList(start, end + 1))));
+                    if (plan.size() == topicCount) {
+                        break;
+                    }
                 }
             }
-
-            if (topics.size() < topicCount) {
-                topics.addAll(fallbackTopics(inputText, topicCount - topics.size()));
-            }
-            return topics.subList(0, Math.min(topicCount, topics.size()));
         } catch (Exception e) {
-            return fallbackTopics(inputText, topicCount);
+            // Planning only narrows the input; fall back to an even split below.
+        }
+
+        List<TopicChunk> even = evenSplit(segments, topicCount);
+        while (plan.size() < topicCount) {
+            plan.add(even.get(plan.size()));
+        }
+        return plan;
+    }
+
+    /** Groups lines into segments of roughly SEGMENT_CHARS, splitting over-long lines at spaces. */
+    static List<String> segment(String text) {
+        List<String> segments = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String line : text.split("\\R")) {
+            String rest = line.strip();
+            while (rest.length() > SEGMENT_CHARS) {
+                int cut = rest.lastIndexOf(' ', SEGMENT_CHARS);
+                if (cut <= 0) {
+                    cut = SEGMENT_CHARS;
+                }
+                flush(segments, current);
+                segments.add(rest.substring(0, cut).strip());
+                rest = rest.substring(cut).strip();
+            }
+            if (rest.isEmpty()) {
+                continue;
+            }
+            if (current.length() + rest.length() > SEGMENT_CHARS) {
+                flush(segments, current);
+            }
+            if (!current.isEmpty()) {
+                current.append('\n');
+            }
+            current.append(rest);
+        }
+        flush(segments, current);
+        return segments;
+    }
+
+    private static void flush(List<String> segments, StringBuilder current) {
+        if (!current.isEmpty()) {
+            segments.add(current.toString());
+            current.setLength(0);
         }
     }
 
-    private List<String> fallbackTopics(String inputText, int topicCount) {
-        String[] chunks = inputText.replaceAll("\\s+", " ").split("[\\.;:\\n]");
-        List<String> topics = new ArrayList<>();
-
-        for (String chunk : chunks) {
-            String topic = chunk.trim();
-            if (!topic.isEmpty()) {
-                topics.add(topic.length() > 80 ? topic.substring(0, 80) : topic);
-            }
-            if (topics.size() >= topicCount) {
-                break;
-            }
+    /** Fallback plan: consecutive, near-equal groups of segments ("Part 1", "Part 2", ...). */
+    static List<TopicChunk> evenSplit(List<String> segments, int parts) {
+        List<TopicChunk> plan = new ArrayList<>();
+        for (int i = 0; i < parts; i++) {
+            int start = (int) ((long) i * segments.size() / parts);
+            int end = Math.max(start + 1, (int) ((long) (i + 1) * segments.size() / parts));
+            List<String> slice = segments.subList(Math.min(start, segments.size() - 1), Math.min(end, segments.size()));
+            plan.add(new TopicChunk("Part " + (i + 1), String.join("\n", slice)));
         }
-
-        while (topics.size() < topicCount) {
-            topics.add("General subtopic " + (topics.size() + 1));
-        }
-        return topics;
+        return plan;
     }
 
     private String generateMcqsForTopic(
@@ -243,19 +329,20 @@ public class GeminiService {
             int count,
             String level,
             String topic,
-            int batchNumber,
-            int totalBatches
+            List<String> avoidQuestions
     ) throws Exception {
         String levelGuidance = difficultyGuidance(level);
+        String avoid = avoidQuestions.isEmpty()
+                ? ""
+                : "\nThese questions already exist. Do not repeat or paraphrase them; test different concepts:\n- "
+                        + String.join("\n- ", avoidQuestions) + "\n";
         String prompt = """
                 You are a question generation assistant.
 
                 Generate exactly %d high-quality MCQs at the %s difficulty level from the lecture content below.
-                This is batch %d of %d.
-
-                Focus this batch on topic:
+                Focus on this topic:
                 %s
-
+                %s
                 Output MUST be a JSON array only, no markdown.
                 Use this exact shape per item:
                 {
@@ -294,7 +381,7 @@ public class GeminiService {
 
                 Lecture content:
                 %s
-                """.formatted(count, level, batchNumber, totalBatches, topic, count, levelGuidance, inputText);
+                """.formatted(count, level, topic, avoid, count, levelGuidance, inputText);
 
         return callGemini(prompt, "Failed to generate MCQs");
     }
@@ -472,6 +559,9 @@ public class GeminiService {
                 .replaceAll("^```json\\s*", "")
                 .replaceAll("\\s*```$", "")
                 .trim();
+    }
+
+    record TopicChunk(String topic, String text) {
     }
 
     private record LexicalSignature(Set<String> tokens, Map<String, Integer> termFrequency, double norm) {
