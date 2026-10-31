@@ -29,7 +29,7 @@ public class Set {
     private boolean isPublic;
 
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
-    private UUID publicId;
+    private UUID publicId = UUID.randomUUID();
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -44,13 +44,6 @@ public class Set {
 
     @OneToMany(mappedBy = "set", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private List<Flashcard> flashcards = new ArrayList<>();
-
-    @PrePersist
-    void prePersist() {
-        if (publicId == null) {
-            publicId = UUID.randomUUID();
-        }
-    }
 
     public List<Mcq> getMcqs() {
         return mcqs;

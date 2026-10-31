@@ -4,6 +4,7 @@ import com.andy.recallify.content.dto.FlashcardDto;
 import com.andy.recallify.content.dto.McqDto;
 import com.andy.recallify.content.dto.ReviewRequest;
 import com.andy.recallify.content.service.FlashcardService;
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,10 +20,12 @@ import java.util.Map;
 @RequestMapping(path="api/flashcard")
 public class FlashcardController {
     private final FlashcardService flashcardService;
+    private final ContentSetLookupApi setLookup;
 
     @Autowired
-    public FlashcardController(FlashcardService flashcardService) {
+    public FlashcardController(FlashcardService flashcardService, ContentSetLookupApi setLookup) {
         this.flashcardService = flashcardService;
+        this.setLookup = setLookup;
     }
 
     @PostMapping(
@@ -30,14 +33,14 @@ public class FlashcardController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<?> generateFlashcardsFromPdf(
-            @RequestParam("setId") Long id,
+            @RequestParam("setId") String id,
             @RequestParam("count") Long count,
             @RequestParam("level") String level,
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal String email
     ) {
         try {
-            flashcardService.generateAndSaveFlashcardsFromPdf(id, file, count, level, email);
+            flashcardService.generateAndSaveFlashcardsFromPdf(setLookup.resolveId(id), file, count, level, email);
             return ResponseEntity.ok(Map.of("setId", id));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
@@ -49,9 +52,9 @@ public class FlashcardController {
     }
 
     @GetMapping("/get/{setId}")
-    public ResponseEntity<?> getFlashcards(@PathVariable Long setId, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> getFlashcards(@PathVariable String setId, @AuthenticationPrincipal String email) {
         try {
-            List<FlashcardDto> flashcards = flashcardService.getFlashcards(setId, email);
+            List<FlashcardDto> flashcards = flashcardService.getFlashcards(setLookup.resolveId(setId), email);
             return ResponseEntity.ok(flashcards);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -60,10 +63,10 @@ public class FlashcardController {
         }
     }
 
-    @PostMapping("/SRS/update/{setId}")
-    public ResponseEntity<?> updateFlashcardSRS(@RequestBody ReviewRequest updateSRSRequest, @PathVariable Long setId, @AuthenticationPrincipal String email) {
+    @PostMapping("/SRS/update/{id}")
+    public ResponseEntity<?> updateFlashcardSRS(@RequestBody ReviewRequest updateSRSRequest, @PathVariable Long id, @AuthenticationPrincipal String email) {
         try {
-            flashcardService.updateFlashcardSRS(setId, updateSRSRequest.grade(), email);
+            flashcardService.updateFlashcardSRS(id, updateSRSRequest.grade(), email);
             return ResponseEntity.ok().build();
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");

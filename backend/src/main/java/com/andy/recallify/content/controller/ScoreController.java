@@ -1,12 +1,10 @@
-package com.andy.recallify.study.controller;
+package com.andy.recallify.content.controller;
 
-import com.andy.recallify.study.model.McqScore;
-import com.andy.recallify.study.dto.ScoreDto;
-import com.andy.recallify.study.service.ScoreService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.andy.recallify.content.dto.StoreScoreRequest;
+import com.andy.recallify.content.service.SetScoreService;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.Serializable;
@@ -14,20 +12,19 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping(path="api/score")
+@RequestMapping(path = "api/score")
 public class ScoreController {
 
-    private final ScoreService scoreService;
+    private final SetScoreService setScoreService;
 
-    @Autowired
-    public ScoreController(ScoreService scoreService) {
-        this.scoreService = scoreService;
+    public ScoreController(SetScoreService setScoreService) {
+        this.setScoreService = setScoreService;
     }
 
     @PostMapping("/store")
-    public ResponseEntity<?> storeScore(@RequestBody ScoreDto dto, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> storeScore(@RequestBody StoreScoreRequest request, @AuthenticationPrincipal String email) {
         try {
-            scoreService.store(dto, email);
+            setScoreService.store(request.setId(), request.score(), email);
             return ResponseEntity.ok().build();
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
@@ -37,13 +34,12 @@ public class ScoreController {
     }
 
     @GetMapping("get/{setId}")
-    public ResponseEntity<?> getScore(@PathVariable("setId") Long setId, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> getScore(@PathVariable("setId") String setId, @AuthenticationPrincipal String email) {
         try {
-            List<McqScore> scores = scoreService.getScoresById(setId, email);
-            List<Map<String, Serializable>> result = scores.stream()
+            List<Map<String, Serializable>> result = setScoreService.scores(setId, email).stream()
                     .map(s -> Map.<String, Serializable>of(
-                            "score", s.getScore(),
-                            "takenAt", s.getTakenAt()
+                            "score", s.score(),
+                            "takenAt", s.takenAt()
                     ))
                     .toList();
             return ResponseEntity.ok(result);
@@ -53,5 +49,4 @@ public class ScoreController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }
     }
-
 }

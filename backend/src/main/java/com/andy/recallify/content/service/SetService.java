@@ -41,7 +41,7 @@ public class SetService {
         this.studyProgressApi = studyProgressApi;
     }
 
-    public Long createSet(String mcqSetTitle, boolean isPublic, Long folderId, String email) {
+    public String createSet(String mcqSetTitle, boolean isPublic, Long folderId, String email) {
         Long userId = requireUserId(email);
         String normalizedTitle = mcqSetTitle == null ? "" : mcqSetTitle.trim();
         if (normalizedTitle.isBlank()) {
@@ -56,7 +56,7 @@ public class SetService {
         set.setPublic(isPublic);
         set.setFolder(resolveOwnedFolder(userId, folderId));
         setRepository.save(set);
-        return set.getId();
+        return set.getPublicId().toString();
     }
 
     @Transactional(readOnly = true)
@@ -74,8 +74,12 @@ public class SetService {
     }
 
     @Transactional(readOnly = true)
-    public SetDto getSetById(Long id, String requesterEmail) {
-        Set set = setRepository.findById(id)
+    public SetDto getSetById(String id, String requesterEmail) {
+        // Metadata is where old /sets/{numericId} bookmarks land; the frontend then
+        // redirects to the UUID URL, so only this lookup still accepts numeric ids.
+        Set set = ContentSetLookupService.parsePublicId(id)
+                .flatMap(setRepository::findByPublicId)
+                .or(() -> ContentSetLookupService.parseLegacyId(id).flatMap(setRepository::findById))
                 .orElseThrow(() -> new IllegalArgumentException("Set not found"));
         boolean isOwner = isOwner(set, requesterEmail);
         if (!set.isPublic() && !isOwner) {
@@ -86,9 +90,8 @@ public class SetService {
     }
 
     @Transactional
-    public void deleteSetById(Long id, String email) {
-        Set set = setRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+    public void deleteSetById(String id, String email) {
+        Set set = findSet(id);
         assertSetOwner(set, email);
         studyProgressApi.deleteSet(set.getId(), mcqRepository.findBySetId(set.getId()).stream().map(Mcq::getId).toList(),
                 flashcardRepository.findBySetId(set.getId()).stream().map(Flashcard::getId).toList());
@@ -97,8 +100,7 @@ public class SetService {
 
     @Transactional
     public void editSet(EditSetRequest req, String email) {
-        Set set = setRepository.findById(req.setId())
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+        Set set = findSet(req.setId());
         assertSetOwner(set, email);
 
         // Conditionally update only if value is provided
@@ -134,9 +136,8 @@ public class SetService {
     }
 
     @Transactional
-    public Long copySet(Long sourceSetId, Long folderId, String email) {
-        Set sourceSet = setRepository.findById(sourceSetId)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+    public String copySet(String sourceSetId, Long folderId, String email) {
+        Set sourceSet = findSet(sourceSetId);
         if (!sourceSet.isPublic() && !isOwner(sourceSet, email)) {
             throw new IllegalArgumentException("Set not found");
         }
@@ -188,7 +189,7 @@ public class SetService {
             studyProgressApi.initialize(StudyKind.FLASHCARD, copiedFlashcardIds);
         }
 
-        return copy.getId();
+        return copy.getPublicId().toString();
     }
 
     List<SetDto> buildSetSummaries(List<Set> sets, Function<Set, Boolean> isOwnerResolver) {
@@ -254,7 +255,7 @@ public class SetService {
             SetStatsDto mcqStats,
             SetStatsDto flashStats
     ) {
-        Long id = set.getId();
+        String id = set.getPublicId().toString();
         int mcq = Math.toIntExact(mcqCount != null ? mcqCount : 0);
         int fl = Math.toIntExact(flashcardCount != null ? flashcardCount : 0);
 
@@ -281,6 +282,12 @@ public class SetService {
         }
         return folderRepository.findByIdAndUserId(folderId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
+    }
+
+    private Set findSet(String publicId) {
+        return ContentSetLookupService.parsePublicId(publicId)
+                .flatMap(setRepository::findByPublicId)
+                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
     }
 
     void assertSetOwner(Set set, String email) {

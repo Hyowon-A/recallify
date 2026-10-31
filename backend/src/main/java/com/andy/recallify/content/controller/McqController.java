@@ -2,6 +2,7 @@ package com.andy.recallify.content.controller;
 
 import com.andy.recallify.content.dto.ReviewRequest;
 import com.andy.recallify.content.service.McqService;
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.dto.McqDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -18,10 +19,12 @@ import java.util.Map;
 @RequestMapping(path="api/mcq")
 public class McqController {
     private final McqService mcqService;
+    private final ContentSetLookupApi setLookup;
 
     @Autowired
-    public McqController(McqService mcqService) {
+    public McqController(McqService mcqService, ContentSetLookupApi setLookup) {
         this.mcqService = mcqService;
+        this.setLookup = setLookup;
     }
 
     @PostMapping(
@@ -29,14 +32,14 @@ public class McqController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<?> generateMcqsFromPdf(
-            @RequestParam("setId") Long id,
+            @RequestParam("setId") String id,
             @RequestParam("count") Long count,
             @RequestParam("level") String level,
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal String email
     ) {
         try {
-            mcqService.generateAndSaveMcqsFromPdf(id, file, count, level, email);
+            mcqService.generateAndSaveMcqsFromPdf(setLookup.resolveId(id), file, count, level, email);
             return ResponseEntity.ok(Map.of("setId", id));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
@@ -48,9 +51,9 @@ public class McqController {
     }
 
     @GetMapping("/get/{setId}")
-    public ResponseEntity<?> getMcqs(@PathVariable Long setId, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> getMcqs(@PathVariable String setId, @AuthenticationPrincipal String email) {
         try {
-            List<McqDto> mcqs = mcqService.getMcqs(setId, email);
+            List<McqDto> mcqs = mcqService.getMcqs(setLookup.resolveId(setId), email);
             return ResponseEntity.ok(mcqs);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -59,10 +62,10 @@ public class McqController {
         }
     }
 
-    @PostMapping("/SRS/update/{setId}")
-    public ResponseEntity<?> updateMcqSRS(@RequestBody ReviewRequest updateSRSRequest, @PathVariable Long setId, @AuthenticationPrincipal String email) {
+    @PostMapping("/SRS/update/{id}")
+    public ResponseEntity<?> updateMcqSRS(@RequestBody ReviewRequest updateSRSRequest, @PathVariable Long id, @AuthenticationPrincipal String email) {
         try {
-            mcqService.updateMcqSRS(setId, updateSRSRequest.grade(), email);
+            mcqService.updateMcqSRS(id, updateSRSRequest.grade(), email);
             return ResponseEntity.ok().build();
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");

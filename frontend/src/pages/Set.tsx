@@ -32,7 +32,7 @@ type SetMeta = {
   due?: number;
 };
 type ApiSetMeta = {
-  id: string | number;
+  id: string;
   title: string;
   count?: number;
   isPublic?: boolean;
@@ -206,6 +206,12 @@ export default function Set() {
     loadMetaIfNeeded();
     return () => ctl.abort();
   }, [setId, meta, token]);
+
+  useEffect(() => {
+    if (meta?.id && setId !== meta.id) {
+      nav(`/sets/${meta.id}`, { replace: true });
+    }
+  }, [meta?.id, setId, nav]);
 
   // Scores only for MCQ sets
   useEffect(() => {

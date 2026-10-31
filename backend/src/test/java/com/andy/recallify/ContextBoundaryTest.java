@@ -48,4 +48,17 @@ class ContextBoundaryTest {
             }
         }
     }
+
+    @Test
+    void studyDoesNotDependOnContentSoContextsStayAcyclic() {
+        var classes = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("com.andy.recallify");
+
+        // content -> study is allowed (StudyProgressApi, ScoreApi); the reverse would be a cycle.
+        noClasses()
+                .that().resideInAPackage("..study..")
+                .should().dependOnClassesThat().resideInAPackage("..content..")
+                .check(classes);
+    }
 }

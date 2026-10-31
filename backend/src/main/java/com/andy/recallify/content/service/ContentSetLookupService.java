@@ -6,6 +6,9 @@ import com.andy.recallify.content.repository.SetRepository;
 import com.andy.recallify.identity.api.IdentityUserLookup;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+import java.util.UUID;
+
 @Service
 public class ContentSetLookupService implements ContentSetLookupApi {
     private final SetRepository setRepository;
@@ -14,6 +17,34 @@ public class ContentSetLookupService implements ContentSetLookupApi {
     public ContentSetLookupService(SetRepository setRepository, IdentityUserLookup identityUserLookup) {
         this.setRepository = setRepository;
         this.identityUserLookup = identityUserLookup;
+    }
+
+    @Override
+    public Long resolveId(String publicId) {
+        return parsePublicId(publicId)
+                .flatMap(setRepository::findByPublicId)
+                .map(Set::getId)
+                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+    }
+
+    /** Null or malformed input is "not found", never an exception of its own. */
+    static Optional<UUID> parsePublicId(String value) {
+        if (value == null) return Optional.empty();
+        try {
+            return Optional.of(UUID.fromString(value));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Old numeric set ids, still accepted only where old bookmarked links land. */
+    static Optional<Long> parseLegacyId(String value) {
+        if (value == null) return Optional.empty();
+        try {
+            return Optional.of(Long.parseLong(value));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     @Override

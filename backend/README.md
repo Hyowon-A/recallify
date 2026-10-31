@@ -91,6 +91,7 @@ Notes (Compose overrides database settings for local development):
 - `spring.jpa.hibernate.ddl-auto` is `validate`, so the database schema must already be prepared.
 - Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
 - Apply `db/migrations/2026-10-27-add-session-version.sql` before deploying access-token session invalidation.
+- Apply `db/migrations/2026-10-31-add-set-public-id.sql` before deploying opaque set IDs.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

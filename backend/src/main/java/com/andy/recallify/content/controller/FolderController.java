@@ -3,7 +3,6 @@ package com.andy.recallify.content.controller;
 import com.andy.recallify.content.dto.CreateFolderRequest;
 import com.andy.recallify.content.dto.EditFolderRequest;
 import com.andy.recallify.content.dto.FolderDto;
-import com.andy.recallify.content.dto.MoveSetFolderRequest;
 import com.andy.recallify.content.dto.SetDto;
 import com.andy.recallify.content.service.FolderService;
 import org.springframework.http.HttpStatus;
@@ -67,21 +66,6 @@ public class FolderController {
         try {
             folderService.deleteFolder(folderId, email);
             return ResponseEntity.ok().build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
-        }
-    }
-
-    @PostMapping("/moveSet")
-    public ResponseEntity<?> moveSetToFolder(
-            @RequestBody MoveSetFolderRequest request,
-            @AuthenticationPrincipal String email
-    ) {
-        try {
-            folderService.moveSetToFolder(request.setId(), request.folderId(), email);
-            return ResponseEntity.ok().build();
-        } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error: " + e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }
