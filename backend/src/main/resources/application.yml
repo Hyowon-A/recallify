@@ -62,9 +62,10 @@ logging:
 
 generation:
   mcq:
-    batch-size: 4
-    max-batches: 8
-    max-questions: 30
+    # 1 topic-planning call + up to 2 generation calls (+1 refill if short).
+    batch-size: 10
+    max-batches: 2
+    max-questions: 20
 
 gemini:
   api-key: ${GEMINI_API_KEY}

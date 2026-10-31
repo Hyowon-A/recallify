@@ -19,28 +19,49 @@ class GeminiServiceTest {
 
     @Test
     void rejectsMissingApiKey() {
-        assertThatThrownBy(() -> new GeminiService(" ", 5, 6, 30))
+        assertThatThrownBy(() -> new GeminiService(" ", 10, 2, 20))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Missing GEMINI_API_KEY environment variable!");
     }
 
     @Test
     void rejectsNonPositiveBatchSettings() {
-        assertThatThrownBy(() -> new GeminiService("key", 0, 6, 30))
+        assertThatThrownBy(() -> new GeminiService("key", 0, 2, 20))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("MCQ generation batch settings must be positive.");
     }
 
     @Test
+    void rejectsBatchSettingsThatCannotCoverMaxQuestions() {
+        assertThatThrownBy(() -> new GeminiService("key", 10, 1, 20))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("batch-size x max-batches must cover max-questions.");
+    }
+
+    @Test
+    void twentyQuestionsUseOnePlanningCallTwoBatchesAndOneRefill() throws Exception {
+        String text = "Alpha ".repeat(200) + "\n" + "Beta ".repeat(200);
+        String plan = "[{\"topic\":\"Alpha\",\"start\":0,\"end\":0},{\"topic\":\"Beta\",\"start\":1,\"end\":1}]";
+        // Each batch returns 9 unique questions, so the single refill must supply the last 2.
+        try (StubGemini stub = new StubGemini(plan, mcqs(0, 9), mcqs(100, 9), mcqs(200, 4))) {
+            GeminiService service = service(stub);
+
+            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs(text, 20L, "easy")))
+                    .hasSize(20);
+            org.assertj.core.api.Assertions.assertThat(stub.calls()).isEqualTo(4);
+        }
+    }
+
+    @Test
     void rejectsMcqCountsOutsideConfiguredRange() {
-        GeminiService service = new GeminiService("key", 5, 6, 30);
+        GeminiService service = new GeminiService("key", 10, 2, 20);
 
         assertThatThrownBy(() -> service.generateMcqs("notes", 0L, "easy"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Question count must be at least 1.");
-        assertThatThrownBy(() -> service.generateMcqs("notes", 31L, "easy"))
+        assertThatThrownBy(() -> service.generateMcqs("notes", 21L, "easy"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Question count exceeds maximum allowed (30).");
+                .hasMessage("Question count exceeds maximum allowed (20).");
     }
 
     @Test
@@ -56,7 +77,7 @@ class GeminiServiceTest {
     @Test
     void generatesMcqsAndRemovesExactDuplicates() throws Exception {
         String mcq = "{\"question\":\"Why does a plant need light?\",\"option1\":\"To grow\",\"option2\":\"To sleep\",\"option3\":\"To move\",\"option4\":\"To hide\",\"answer\":1}";
-        try (StubGemini stub = new StubGemini("[\"Photosynthesis\"]", "[" + mcq + "," + mcq + "]", "[{\"question\":\"Why do leaves use sunlight?\",\"option1\":\"For photosynthesis\",\"option2\":\"To sleep\",\"option3\":\"To move\",\"option4\":\"To hide\",\"answer\":1}]")) {
+        try (StubGemini stub = new StubGemini("[" + mcq + "," + mcq + "]", "[{\"question\":\"Why do leaves use sunlight?\",\"option1\":\"For photosynthesis\",\"option2\":\"To sleep\",\"option3\":\"To move\",\"option4\":\"To hide\",\"answer\":1}]")) {
             GeminiService service = service(stub, 2);
 
             org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs("Plants. Light.", 2L, "easy")))
@@ -65,11 +86,9 @@ class GeminiServiceTest {
     }
 
     @Test
-    void coversTopicFallbackAndDifficultyGuidance() throws Exception {
-        GeminiService service = new GeminiService("key", 5, 6, 30);
+    void coversDifficultyGuidance() throws Exception {
+        GeminiService service = new GeminiService("key", 10, 2, 20);
 
-        org.assertj.core.api.Assertions.assertThat(invoke(service, "fallbackTopics", new Class[]{String.class, int.class}, "  " + "x".repeat(90) + ". second", 3))
-                .asList().hasSize(3);
         org.assertj.core.api.Assertions.assertThat((String) invoke(service, "difficultyGuidance", new Class[]{String.class}, "hard"))
                 .contains("multi-step");
         org.assertj.core.api.Assertions.assertThat((String) invoke(service, "difficultyGuidance", new Class[]{String.class}, "easy"))
@@ -79,8 +98,46 @@ class GeminiServiceTest {
     }
 
     @Test
+    void segmentsTextIntoBoundedChunksWithoutLosingWords() {
+        String line = "word ".repeat(400); // ~2000 chars on one line
+        List<String> segments = GeminiService.segment("Intro\n\n" + line + "\nOutro");
+
+        org.assertj.core.api.Assertions.assertThat(segments).allSatisfy(seg ->
+                org.assertj.core.api.Assertions.assertThat(seg.length()).isLessThanOrEqualTo(800));
+        org.assertj.core.api.Assertions.assertThat(String.join(" ", segments).split("\\s+"))
+                .hasSize(402);
+    }
+
+    @Test
+    void evenSplitCoversEverySegmentInOrder() {
+        org.assertj.core.api.Assertions.assertThat(GeminiService.evenSplit(List.of("a", "b", "c", "d", "e"), 2))
+                .extracting(GeminiService.TopicChunk::text)
+                .containsExactly("a\nb", "c\nd\ne");
+        org.assertj.core.api.Assertions.assertThat(GeminiService.evenSplit(List.of("only"), 2))
+                .extracting(GeminiService.TopicChunk::text)
+                .containsExactly("only", "only");
+    }
+
+    @Test
+    void planTopicsSlicesOriginalTextAndFallsBackForInvalidRanges() throws Exception {
+        String text = "Alpha ".repeat(200) + "\n" + "Beta ".repeat(200) + "\n" + "Gamma ".repeat(200);
+        try (StubGemini stub = new StubGemini("[{\"topic\":\"Alpha\",\"start\":0,\"end\":0},{\"topic\":\"Bad\",\"start\":5,\"end\":9}]")) {
+            List<GeminiService.TopicChunk> plan = service(stub).planTopics(text, 2, 10);
+
+            org.assertj.core.api.Assertions.assertThat(plan.get(0).topic()).isEqualTo("Alpha");
+            org.assertj.core.api.Assertions.assertThat(plan.get(0).text()).startsWith("Alpha").doesNotContain("Beta");
+            org.assertj.core.api.Assertions.assertThat(plan.get(1).topic()).isEqualTo("Part 2");
+        }
+        try (StubGemini stub = new StubGemini("not json")) {
+            org.assertj.core.api.Assertions.assertThat(service(stub).planTopics(text, 2, 10))
+                    .extracting(GeminiService.TopicChunk::topic)
+                    .containsExactly("Part 1", "Part 2");
+        }
+    }
+
+    @Test
     void coversJsonParsingAndLexicalDeduplicationHelpers() throws Exception {
-        GeminiService service = new GeminiService("key", 5, 6, 30);
+        GeminiService service = new GeminiService("key", 10, 2, 20);
         Map<String, Object> first = mcq("A long question about plant cells", "chloroplast", "mitochondria", "nucleus", "vacuole");
         Map<String, Object> similar = mcq("A long question about plant cells", "chloroplast", "mitochondria", "nucleus", "vacuole");
         LinkedHashMap<String, Map<String, Object>> unique = new LinkedHashMap<>();
@@ -100,6 +157,19 @@ class GeminiServiceTest {
                 .isEqualTo(0.0);
     }
 
+    /** JSON array of {@code n} lexically distinct MCQs; distinct words keep dedupe from merging them. */
+    private static String mcqs(int offset, int n) throws Exception {
+        String[] words = {"photosynthesis", "mitochondria", "enzyme", "membrane", "osmosis", "ribosome",
+                "chlorophyll", "glucose", "nucleus", "vacuole", "cytoplasm", "diffusion", "protein", "lipid"};
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            int k = offset + i;
+            String w = words[k % words.length] + k;
+            items.add(mcq("Explain " + w + " scenario " + k, "a" + k, "b" + k, "c" + k, "d" + k));
+        }
+        return MAPPER.writeValueAsString(items);
+    }
+
     private static Map<String, Object> mcq(String question, String a, String b, String c, String d) {
         return Map.of("question", question, "option1", a, "option2", b, "option3", c, "option4", d, "answer", 1);
     }
@@ -111,11 +181,11 @@ class GeminiServiceTest {
     }
 
     private static GeminiService service(StubGemini stub) {
-        return service(stub, 5);
+        return service(stub, 10);
     }
 
     private static GeminiService service(StubGemini stub, int batchSize) {
-        GeminiService service = new GeminiService("key", batchSize, 6, 30);
+        GeminiService service = new GeminiService("key", batchSize, 2, batchSize * 2);
         ReflectionTestUtils.setField(service, "apiUrl", stub.url());
         return service;
     }
@@ -123,19 +193,23 @@ class GeminiServiceTest {
     private static final class StubGemini implements AutoCloseable {
         private final HttpServer server;
         private final List<String> responses;
-        private int nextResponse;
+        private final java.util.concurrent.atomic.AtomicInteger nextResponse = new java.util.concurrent.atomic.AtomicInteger();
 
         private StubGemini(String... responses) throws Exception {
             this.responses = List.of(responses);
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
-                String response = this.responses.get(nextResponse++);
+                String response = this.responses.get(Math.min(nextResponse.getAndIncrement(), this.responses.size() - 1));
                 byte[] body = MAPPER.writeValueAsBytes(Map.of("candidates", List.of(Map.of("content", Map.of("parts", List.of(Map.of("text", response)))))));
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);
                 exchange.close();
             });
             server.start();
+        }
+
+        private int calls() {
+            return nextResponse.get();
         }
 
         private String url() {

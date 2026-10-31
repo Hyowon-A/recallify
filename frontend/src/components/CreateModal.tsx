@@ -10,6 +10,15 @@ const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
 
 type SetType = "MCQ" | "FLASHCARD";
+
+// The backend doesn't report progress, so stages advance on a timer tuned to measured
+// timings (topic planning ~1s, two parallel batches ~10s). `at` is seconds since Generate.
+const STAGES = [
+  { at: 0, key: "reading", progress: 0.15 },
+  { at: 2, key: "planning", progress: 0.3 },
+  { at: 4, key: "writing", progress: 0.65 },
+  { at: 14, key: "finishing", progress: 0.9 },
+] as const;
 type Level = "easy" | "normal" | "hard";
 
 export default function CreateModal({
@@ -37,6 +46,7 @@ export default function CreateModal({
   const [level, setLevel] = useState<Level>("normal");
 
   const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState(0);
   const [fieldError, setFieldError] = useState<"title" | "file" | null>(null);
   const [generationError, setGenerationError] = useState<
     "duplicateTitle" | "failed" | null
@@ -145,6 +155,15 @@ export default function CreateModal({
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!loading) return;
+    setStage(0);
+    const timers = STAGES.slice(1).map((s, i) =>
+      setTimeout(() => setStage(i + 1), s.at * 1000),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [loading]);
 
   // Native dialog keeps keyboard focus inside while it is open.
   useEffect(() => {
@@ -387,9 +406,14 @@ export default function CreateModal({
         <footer className="shrink-0 space-y-3 border-t border-slate-200 bg-white px-5 py-3 sm:px-6">
           {loading && (
             <div role="status" className="space-y-2">
-              <p className="text-sm font-medium text-slate-700">{t("create.loadingMsg")}</p>
+              <p className="text-sm font-medium text-slate-700">
+                {t(`create.stage.${STAGES[stage].key}`)}
+              </p>
               <div className="h-1.5 overflow-hidden rounded-full bg-emerald-100">
-                <div className="h-full w-1/3 rounded-full bg-emerald-600 motion-safe:animate-pulse" />
+                <div
+                  className="h-full origin-left rounded-full bg-emerald-600 motion-safe:transition-transform motion-safe:duration-[1500ms] motion-safe:ease-out"
+                  style={{ transform: `scaleX(${STAGES[stage].progress})` }}
+                />
               </div>
             </div>
           )}
