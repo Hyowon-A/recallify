@@ -185,13 +185,13 @@ export default function Set() {
     }
   };
 
-  // Fetch meta if not provided (hybrid)
+  // Refresh server-owned counts even when navigation state supplies cached metadata.
   useEffect(() => {
     if (!setId) return;
     const ctl = new AbortController();
-    async function loadMetaIfNeeded() {
-      if (meta) return;
+    async function loadMeta() {
       try {
+        setErr(null);
         const res = await fetchWithAuth(`${API_BASE_URL}/set/meta/${setId}`, {
           signal: ctl.signal,
         });
@@ -203,9 +203,9 @@ export default function Set() {
           setErr(errorMessage(e, "Failed to load set info"));
       }
     }
-    loadMetaIfNeeded();
+    loadMeta();
     return () => ctl.abort();
-  }, [setId, meta, token]);
+  }, [setId, token]);
 
   useEffect(() => {
     if (meta?.id && setId !== meta.id) {

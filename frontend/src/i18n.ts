@@ -139,6 +139,10 @@ const resources = {
         label: {again: "Again", hard: "Hard", good: "Good", easy: "Easy"},
         answer: "Show answer (Space)",
         submit: "Submit",
+        exitTitle: "Leave this study session?",
+        exitMessage: "Your current session will end. Progress you've submitted is saved.",
+        stay: "Stay in session",
+        leave: "Leave session",
       },
       errors: {
         required: "This field is required.",
@@ -284,6 +288,10 @@ const resources = {
         label: {again: "매우 어려움", hard: "어려움", good: "보통", easy: "쉬움"},
         answer: "정답 보기 (스페이스바)",
         submit: "제출",
+        exitTitle: "학습 세션을 종료할까요?",
+        exitMessage: "현재 학습 세션이 종료됩니다. 제출한 학습 진도는 저장됩니다.",
+        stay: "계속 학습하기",
+        leave: "학습 종료",
       },
       errors: {
         required: "이 입력은 필수입니다.",

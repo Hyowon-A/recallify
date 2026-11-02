@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import FinalResultModal from "../components/FinalResultModal";
+import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
@@ -237,6 +238,7 @@ export default function LearnMCQ() {
 
   return (
     <div className="mx-auto w-full">
+      <StudyExitGuard active={!showResults && Boolean(q)} />
       <Header
         deckTitle={deckTitle || "MCQ Deck"}
         setId={setId || ""}
