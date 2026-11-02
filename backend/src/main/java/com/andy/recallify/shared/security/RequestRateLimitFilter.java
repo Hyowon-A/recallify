@@ -1,0 +1,65 @@
+package com.andy.recallify.shared.security;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
+
+import java.io.IOException;
+import java.util.Map;
+
+public class RequestRateLimitFilter extends OncePerRequestFilter {
+    private static final Map<String, Integer> IP_LIMITS = Map.of("login", 10, "register", 5, "generation", 5);
+    private static final int GENERATION_ACCOUNT_LIMIT = 10;
+
+    private final ObjectMapper objectMapper;
+    private final RequestRateLimiter rateLimiter;
+
+    public RequestRateLimitFilter(ObjectMapper objectMapper, RequestRateLimiter rateLimiter) {
+        this.objectMapper = objectMapper;
+        this.rateLimiter = rateLimiter;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String bucket = "POST".equalsIgnoreCase(request.getMethod()) ? bucketFor(request) : null;
+        if (bucket == null) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        long retryAfter = rateLimiter.hit(bucket + "-ip:" + request.getRemoteAddr(), IP_LIMITS.get(bucket));
+        if (retryAfter == 0 && bucket.equals("generation")) {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null && authentication.isAuthenticated()
+                    && authentication.getPrincipal() instanceof String account) {
+                retryAfter = rateLimiter.hit("generation-account:" + account, GENERATION_ACCOUNT_LIMIT);
+            }
+        }
+        if (retryAfter > 0) {
+            response.setStatus(429);
+            response.setContentType("application/json");
+            response.setHeader("Retry-After", Long.toString(retryAfter));
+            objectMapper.writeValue(response.getOutputStream(), Map.of("error", "Too many requests. Please try again later."));
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+
+    // Match the decoded path Spring MVC routes on, so encoded variants of a route can't skip the limit.
+    private static String bucketFor(HttpServletRequest request) {
+        return switch (UrlPathHelper.defaultInstance.getPathWithinApplication(request)) {
+            case "/api/user/login" -> "login";
+            case "/api/user/register" -> "register";
+            case "/ai/generateMcqs", "/ai/generateFlashcards", "/api/upload/pdf",
+                 "/api/mcq/generate-from-pdf", "/api/flashcard/generate-from-pdf" -> "generation";
+            default -> null;
+        };
+    }
+}

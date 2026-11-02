@@ -30,7 +30,7 @@ public class GeminiController {
             String jsonMcqs = geminiService.generateMcqs(inputText, count, level);
             return ResponseEntity.ok(Map.of("mcqs", jsonMcqs));
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Failed to generate MCQs: " + e.getMessage());
+            return ResponseEntity.internalServerError().body("Failed to generate MCQs");
         }
     }
 
@@ -47,7 +47,7 @@ public class GeminiController {
             String jsonFlashcards = geminiService.generateFlashcards(inputText, count, level);
             return ResponseEntity.ok(Map.of("mcqs", jsonFlashcards));
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Failed to generate flashcards: " + e.getMessage());
+            return ResponseEntity.internalServerError().body("Failed to generate flashcards");
         }
     }
 }
