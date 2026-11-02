@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.andy.recallify.shared.security.JwtUtil;
+import com.andy.recallify.shared.security.RequestRateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -22,7 +23,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -34,15 +35,17 @@ public class UserController {
 
     private final JwtUtil jwtUtil;
     private final JwtDecoder googleJwtDecoder;
+    private final RequestRateLimiter rateLimiter;
 
     @Value("${GOOGLE_CLIENT_ID:}")
     private String googleClientId;
 
     @Autowired
-    public UserController(UserService userService, JwtUtil jwtUtil, JwtDecoder googleJwtDecoder) {
+    public UserController(UserService userService, JwtUtil jwtUtil, JwtDecoder googleJwtDecoder, RequestRateLimiter rateLimiter) {
         this.userService = userService;
         this.jwtUtil = jwtUtil;
         this.googleJwtDecoder = googleJwtDecoder;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
@@ -72,6 +75,9 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        String account = request.getEmail() == null ? "unknown" : request.getEmail().trim().toLowerCase(Locale.ROOT);
+        long retryAfter = rateLimiter.hit("login-account:" + account, 10);
+        if (retryAfter > 0) return rateLimited(retryAfter);
         try {
             User user = userService.login(request.getEmail(), request.getPassword());
 
@@ -90,6 +96,11 @@ public class UserController {
                     Map.of("error", e.getMessage())
             );
         }
+    }
+
+    private ResponseEntity<?> rateLimited(long retryAfter) {
+        return ResponseEntity.status(429).header("Retry-After", Long.toString(retryAfter))
+                .body(Map.of("error", "Too many requests. Please try again later."));
     }
 
     @PostMapping("/google")

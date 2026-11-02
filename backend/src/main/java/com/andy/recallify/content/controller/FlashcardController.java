@@ -47,7 +47,7 @@ public class FlashcardController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Failed to generate flashcards: " + e.getMessage());
+            return ResponseEntity.internalServerError().body("Failed to generate flashcards");
         }
     }
 
