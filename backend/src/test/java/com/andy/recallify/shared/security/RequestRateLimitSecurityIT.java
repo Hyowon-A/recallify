@@ -1,5 +1,6 @@
 package com.andy.recallify.shared.security;
 
+import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.service.FlashcardService;
 import com.andy.recallify.content.service.McqService;
 import com.andy.recallify.generation.service.GeminiService;
@@ -51,6 +52,7 @@ class RequestRateLimitSecurityIT {
     @MockitoBean private PdfUploadService pdfUploadService;
     @MockitoBean private McqService mcqService;
     @MockitoBean private FlashcardService flashcardService;
+    @MockitoBean private ContentSetLookupApi setLookup;
 
     @Test
     void loginIsLimitedPerIpAndReturnsGeneric429() throws Exception {
@@ -166,6 +168,7 @@ class RequestRateLimitSecurityIT {
     @Test
     void mcqAndFlashcardPdfGenerationRoutesAreLimited() throws Exception {
         String token = tokenFor("content-pdf-limit@example.com");
+        when(setLookup.resolveId(anyString())).thenReturn(1L);
         MockMultipartFile mcqFile = new MockMultipartFile("file", "notes.pdf", "application/pdf", new byte[]{1});
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(multipart("/api/mcq/generate-from-pdf").file(mcqFile)
