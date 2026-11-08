@@ -44,6 +44,13 @@ public class User {
         this.refreshToken = refreshToken;
     }
 
+    // Generation quota for one calendar month; generationMonth says which month the count belongs to.
+    @Column(name = "generation_count", nullable = false)
+    private int generationCount;
+
+    @Column(name = "generation_month")
+    private java.time.LocalDate generationMonth;
+
     public long getSessionVersion() {
         return sessionVersion;
     }

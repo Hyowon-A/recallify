@@ -75,6 +75,7 @@ DB_NAME=recallify
 DB_USERNAME=postgres
 DB_PASSWORD=postgres
 GEMINI_API_KEY=...
+GENERATION_ENABLED=true   # false = kill switch, generation routes return 503
 JWT_SECRET_KEY=replace-with-at-least-32-bytes
 GOOGLE_CLIENT_ID=your-google-web-client-id
 SPRING_MAIL_HOST=smtp.example.com
@@ -92,6 +93,7 @@ Notes (Compose overrides database settings for local development):
 - Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
 - Apply `db/migrations/2026-10-27-add-session-version.sql` before deploying access-token session invalidation.
 - Apply `db/migrations/2026-10-31-add-set-public-id.sql` before deploying opaque set IDs.
+- Apply `db/migrations/2026-11-07-add-user-generation-quota.sql` before deploying the per-user limit of 60 generations per UTC month.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Sparkles, Upload, X } from "lucide-react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
@@ -49,10 +49,30 @@ export default function CreateModal({
   const [stage, setStage] = useState(0);
   const [fieldError, setFieldError] = useState<"title" | "file" | null>(null);
   const [generationError, setGenerationError] = useState<
-    "duplicateTitle" | "failed" | null
+    "duplicateTitle" | "failed" | "monthlyLimit" | null
   >(null);
+  const [requestsRemaining, setRequestsRemaining] = useState<number | null>(null);
+  const [quotaChecked, setQuotaChecked] = useState(false);
 
   const unit = deckType === "MCQ" ? t("set.unit.mcq") : t("set.unit.flashcard");
+
+  const refreshRequestsRemaining = useCallback(async () => {
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/generation/requestsRemaining`);
+      if (res.ok) {
+        const quota = await res.json();
+        setRequestsRemaining(quota.remaining);
+      }
+    } catch {
+      // Quota display is informational; the generation request remains authoritative.
+    } finally {
+      setQuotaChecked(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshRequestsRemaining();
+  }, [refreshRequestsRemaining]);
 
   function closeDialog() {
     if (dialogRef.current?.open) dialogRef.current.close();
@@ -145,12 +165,11 @@ export default function CreateModal({
           console.error("Failed to delete incomplete set", cleanupError);
         }
       }
-      setGenerationError(
-        error instanceof Error &&
-          error.message.includes(duplicateSetTitleMessage)
-          ? "duplicateTitle"
-          : "failed",
-      );
+      const message = error instanceof Error ? error.message : "";
+      setGenerationError(message.includes("Monthly generation limit")
+        ? "monthlyLimit"
+        : message.includes(duplicateSetTitleMessage) ? "duplicateTitle" : "failed");
+      await refreshRequestsRemaining();
     } finally {
       setLoading(false);
     }
@@ -400,6 +419,11 @@ export default function CreateModal({
                 {t(`create.generate.${generationError}`)}
               </p>
             )}
+            {quotaChecked && requestsRemaining !== null && (
+              <p aria-live="polite" className="text-sm text-slate-600">
+                {t("create.quota.remaining", { count: requestsRemaining })}
+              </p>
+            )}
           </fieldset>
         </div>
 
@@ -423,7 +447,7 @@ export default function CreateModal({
               {count !== 1 && isEnglish ? "s" : ""} · {t(`create.level.${level}`)}
             </p>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleGenerate} disabled={loading} className="btn-primary">
+              <button type="button" onClick={handleGenerate} disabled={loading || requestsRemaining === 0} className="btn-primary">
                 <Sparkles aria-hidden className="h-4 w-4" />
                 {loading
                   ? t("create.generate.loading")

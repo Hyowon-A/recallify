@@ -45,7 +45,7 @@ public class FlashcardService {
 
         String extractedText = generationApi.extractTextFromPdf(file);
 
-        String rawJson = generationApi.generateFlashcards(extractedText, count, level);
+        String rawJson = generationApi.generateFlashcards(extractedText, count, level, email);
 
         List<Flashcard> flashcards = flashcardParser.parse(rawJson, set);  // attach set to each flashcard
 

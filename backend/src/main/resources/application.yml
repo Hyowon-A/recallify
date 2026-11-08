@@ -65,6 +65,7 @@ logging:
     org.springframework.web: INFO
 
 generation:
+  enabled: ${GENERATION_ENABLED:true}
   mcq:
     # 1 topic-planning call + up to 2 generation calls (+1 refill if short).
     batch-size: 10

@@ -43,7 +43,7 @@ class McqServiceTest {
         var file = new MockMultipartFile("file", "notes.pdf", "application/pdf", new byte[]{1});
         when(setRepository.findById(3L)).thenReturn(Optional.of(set));
         when(generationApi.extractTextFromPdf(file)).thenReturn("source text");
-        when(generationApi.generateMcqs("source text", 2L, "easy")).thenReturn("json");
+        when(generationApi.generateMcqs("source text", 2L, "easy", "owner@example.com")).thenReturn("json");
         when(mcqParser.parse("json", set)).thenReturn(List.of(mcq));
         when(mcqRepository.saveAll(List.of(mcq))).thenReturn(List.of(mcq));
 

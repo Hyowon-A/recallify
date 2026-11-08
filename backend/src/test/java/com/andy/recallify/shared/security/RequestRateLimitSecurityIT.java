@@ -29,8 +29,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -84,9 +87,19 @@ class RequestRateLimitSecurityIT {
     }
 
     @Test
+    void quotaEndpointIsReachableUnderApiAndReportsRemainingGenerations() throws Exception {
+        String token = tokenFor("quota@example.com");
+        mockMvc.perform(get("/api/generation/requestsRemaining").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remaining").value(60))
+                .andExpect(jsonPath("$.limit").value(60));
+        mockMvc.perform(get("/api/generation/requestsRemaining")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void aiGenerationIsLimitedForAuthenticatedAccount() throws Exception {
         String token = tokenFor("ai-limit@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
         String body = "{\"text\":\"notes\",\"count\":1,\"level\":\"easy\"}";
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/ai/generateMcqs").with(ip("192.0.2.11"))
@@ -99,13 +112,13 @@ class RequestRateLimitSecurityIT {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isTooManyRequests());
-        verify(geminiService, times(5)).generateMcqs(anyString(), anyLong(), anyString());
+        verify(geminiService, times(5)).generateMcqs(anyString(), anyLong(), anyString(), anyString());
     }
 
     @Test
     void aiGenerationIsLimitedPerAccountAcrossIps() throws Exception {
         String token = tokenFor("ai-account-limit@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
         String body = "{\"text\":\"notes\",\"count\":1,\"level\":\"easy\"}";
         for (int i = 0; i < 10; i++) {
             mockMvc.perform(post("/ai/generateMcqs").with(ip("203.0.113." + (i + 1)))
@@ -122,7 +135,7 @@ class RequestRateLimitSecurityIT {
     @Test
     void loginsDoNotSpendTheGenerationBudget() throws Exception {
         String token = tokenFor("shared-ip@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/api/user/login").with(ip("192.0.2.15"))
                             .contentType(MediaType.APPLICATION_JSON).content(loginBody("shared" + i + "@example.com")))
@@ -132,6 +145,26 @@ class RequestRateLimitSecurityIT {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"notes\",\"count\":1,\"level\":\"easy\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void googleAndResetRoutesReturn429AtTheirThreshold() throws Exception {
+        // path, method, per-IP threshold. Each route gets its own IP so the buckets stay independent.
+        Object[][] routes = {
+                {"/api/user/google", "POST", 10, "192.0.2.30"},
+                {"/api/user/sendResetCode", "POST", 5, "192.0.2.31"},
+                {"/api/user/verifyResetCode", "POST", 10, "192.0.2.32"},
+                {"/api/user/resetPassword", "PUT", 10, "192.0.2.33"}};
+        for (Object[] r : routes) {
+            for (int i = 0; i <= (int) r[2]; i++) {
+                var request = "PUT".equals(r[1]) ? put((String) r[0]) : post((String) r[0]);
+                int status = mockMvc.perform(request.with(ip((String) r[3]))
+                                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                        .andReturn().getResponse().getStatus();
+                if (i < (int) r[2]) assertThat(status).as("%s request %d", r[0], i + 1).isNotEqualTo(429);
+                else assertThat(status).as("%s request %d", r[0], i + 1).isEqualTo(429);
+            }
+        }
     }
 
     @Test
