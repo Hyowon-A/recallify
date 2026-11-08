@@ -1,6 +1,7 @@
 package com.andy.recallify.generation.service;
 
 import com.andy.recallify.generation.api.GeminiRequestLimitExceededException;
+import com.andy.recallify.generation.api.GenerationDisabledException;
 import com.andy.recallify.identity.api.IdentityUserLookup;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.UserRepository;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +52,20 @@ class GeminiRequestLimiterIT {
         assertThat(limiter.remaining(email)).isZero();
         assertThatThrownBy(() -> limiter.recordRequest(email)).isInstanceOf(GeminiRequestLimitExceededException.class);
         assertThat(limiter.remaining(newUser("other@example.com"))).isEqualTo(LIMIT);
+    }
+
+    @Test
+    void killSwitchRejectsWithoutChargingAndResumesWhenReEnabled() {
+        String email = newUser("kill@example.com");
+        ReflectionTestUtils.setField(limiter, "enabled", false);
+        try {
+            assertThatThrownBy(() -> limiter.recordRequest(email)).isInstanceOf(GenerationDisabledException.class);
+            assertThat(limiter.remaining(email)).isEqualTo(LIMIT);
+        } finally {
+            ReflectionTestUtils.setField(limiter, "enabled", true);
+        }
+        limiter.recordRequest(email);
+        assertThat(limiter.remaining(email)).isEqualTo(LIMIT - 1);
     }
 
     @Test

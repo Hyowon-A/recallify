@@ -75,6 +75,7 @@ DB_NAME=recallify
 DB_USERNAME=postgres
 DB_PASSWORD=postgres
 GEMINI_API_KEY=...
+GENERATION_ENABLED=true   # false = kill switch, generation routes return 503
 JWT_SECRET_KEY=replace-with-at-least-32-bytes
 GOOGLE_CLIENT_ID=your-google-web-client-id
 SPRING_MAIL_HOST=smtp.example.com
