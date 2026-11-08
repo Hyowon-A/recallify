@@ -2,6 +2,7 @@ package com.andy.recallify.content.controller;
 
 import com.andy.recallify.content.dto.ReviewRequest;
 import com.andy.recallify.content.service.McqService;
+import com.andy.recallify.generation.api.GeminiRequestLimitExceededException;
 import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.dto.McqDto;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,8 @@ public class McqController {
         try {
             mcqService.generateAndSaveMcqsFromPdf(setLookup.resolveId(id), file, count, level, email);
             return ResponseEntity.ok(Map.of("setId", id));
+        } catch (GeminiRequestLimitExceededException e) {
+            return ResponseEntity.status(429).body("Monthly generation limit reached");
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
         } catch (IllegalArgumentException e) {

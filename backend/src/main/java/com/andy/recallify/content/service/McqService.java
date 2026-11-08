@@ -46,7 +46,7 @@ public class McqService {
 
         String extractedText = generationApi.extractTextFromPdf(file);
 
-        String rawJson = generationApi.generateMcqs(extractedText, count, level);
+        String rawJson = generationApi.generateMcqs(extractedText, count, level, email);
 
         List<Mcq> mcqs = mcqParser.parse(rawJson, set);  // attach set to each mcq
 

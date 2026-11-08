@@ -10,6 +10,7 @@ import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -45,14 +46,17 @@ public class GeminiService {
     private final int batchSize;
     private final int maxBatches;
     private final int maxQuestions;
+    private final GeminiRequestLimiter requestLimiter;
     // Run generation batches concurrently; switched off only by GenerationBenchmark to compare.
     boolean parallelBatches = true;
 
+    @Autowired
     public GeminiService(
             @Value("${gemini.api-key}") String apiKey,
             @Value("${generation.mcq.batch-size:10}") int batchSize,
             @Value("${generation.mcq.max-batches:2}") int maxBatches,
-            @Value("${generation.mcq.max-questions:20}") int maxQuestions
+            @Value("${generation.mcq.max-questions:20}") int maxQuestions,
+            GeminiRequestLimiter requestLimiter
     ) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("Missing GEMINI_API_KEY environment variable!");
@@ -73,14 +77,24 @@ public class GeminiService {
         this.batchSize = batchSize;
         this.maxBatches = maxBatches;
         this.maxQuestions = maxQuestions;
+        this.requestLimiter = requestLimiter;
+    }
+
+    public GeminiService(String apiKey, int batchSize, int maxBatches, int maxQuestions) {
+        this(apiKey, batchSize, maxBatches, maxQuestions, null);
     }
 
     /**
      * Call budget per request: 1 topic-planning call (skipped for a single batch), one
      * generation call per batch (max 2 by default), and at most 1 refill call.
      */
-    public String generateMcqs(String inputText, Long count, String level) throws Exception {
+    public String generateMcqs(String inputText, Long count, String level, String email) throws Exception {
         int targetCount = normalizeTargetCount(count);
+        chargeGeneration(email);
+        return buildMcqs(inputText, targetCount, level);
+    }
+
+    private String buildMcqs(String inputText, int targetCount, String level) throws Exception {
         int batchCount = Math.min(maxBatches, (int) Math.ceil((double) targetCount / batchSize));
         long startNs = System.nanoTime();
         List<TopicChunk> plan = planTopics(inputText, batchCount, batchSize);
@@ -160,7 +174,12 @@ public class GeminiService {
         return MAPPER.writeValueAsString(ordered.subList(0, targetCount));
     }
 
-    public String generateFlashcards(String inputText, Long count, String level) throws Exception {
+    public String generateFlashcards(String inputText, Long count, String level, String email) throws Exception {
+        chargeGeneration(email);
+        return buildFlashcards(inputText, count, level);
+    }
+
+    private String buildFlashcards(String inputText, Long count, String level) throws Exception {
         String prompt = """
                 You are a flashcard generation assistant (CONCISE MODE).
 
@@ -202,6 +221,12 @@ public class GeminiService {
                 """.formatted(inputText, count, level, count);
 
         return callGemini(prompt, "Failed to generate flashcards");
+    }
+
+    // One unit per user-facing generation, however many provider calls it makes. Never refunded:
+    // a failed generation may still have been billed by Gemini, and the quota exists to cap spend.
+    private void chargeGeneration(String email) {
+        if (requestLimiter != null) requestLimiter.recordRequest(email);
     }
 
     private static long msSince(long startNs) {

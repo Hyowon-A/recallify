@@ -92,6 +92,7 @@ Notes (Compose overrides database settings for local development):
 - Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
 - Apply `db/migrations/2026-10-27-add-session-version.sql` before deploying access-token session invalidation.
 - Apply `db/migrations/2026-10-31-add-set-public-id.sql` before deploying opaque set IDs.
+- Apply `db/migrations/2026-11-07-add-user-generation-quota.sql` before deploying the per-user limit of 60 generations per UTC month.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

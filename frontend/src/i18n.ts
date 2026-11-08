@@ -102,7 +102,8 @@ const resources = {
         cancel: "Cancel",
         selected: "Selected: ",
         questions: "Questions",
-        generate: {mcq: "Generate MCQs", flashcard: "Generate Flashcards", loading: "Generating...", failed: "Couldn't generate your set. Please try again.", duplicateTitle: "You already have a set with this title."},
+        generate: {mcq: "Generate MCQs", flashcard: "Generate Flashcards", loading: "Generating...", failed: "Couldn't generate your set. Please try again.", duplicateTitle: "You already have a set with this title.", monthlyLimit: "You've used all your generations for this month."},
+        quota: {remaining: "{{count}} generations left this month"},
         stage: {
           reading: "Reading your PDF…",
           planning: "Picking the key topics…",
@@ -250,7 +251,8 @@ const resources = {
         cancel: "취소",
         selected: "선택된 파일 : ",
         questions: "문제 수",
-        generate: {mcq: "객관식 문제 생성하기", flashcard: "플래시카드 생성하기", loading: "문제 생성 중", failed: "세트를 생성하지 못했습니다. 다시 시도해 주세요.", duplicateTitle: "이미 같은 이름의 세트가 있습니다."},
+        generate: {mcq: "객관식 문제 생성하기", flashcard: "플래시카드 생성하기", loading: "문제 생성 중", failed: "세트를 생성하지 못했습니다. 다시 시도해 주세요.", duplicateTitle: "이미 같은 이름의 세트가 있습니다.", monthlyLimit: "이번 달 생성 횟수를 모두 사용했습니다."},
+        quota: {remaining: "이번 달 남은 생성 횟수: {{count}}회"},
         stage: {
           reading: "PDF를 읽는 중…",
           planning: "핵심 주제를 고르는 중…",

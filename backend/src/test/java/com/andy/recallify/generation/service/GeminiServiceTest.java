@@ -13,6 +13,10 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 class GeminiServiceTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -46,7 +50,7 @@ class GeminiServiceTest {
         try (StubGemini stub = new StubGemini(plan, mcqs(0, 9), mcqs(100, 9), mcqs(200, 4))) {
             GeminiService service = service(stub);
 
-            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs(text, 20L, "easy")))
+            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs(text, 20L, "easy", "test@example.com")))
                     .hasSize(20);
             org.assertj.core.api.Assertions.assertThat(stub.calls()).isEqualTo(4);
         }
@@ -56,10 +60,10 @@ class GeminiServiceTest {
     void rejectsMcqCountsOutsideConfiguredRange() {
         GeminiService service = new GeminiService("key", 10, 2, 20);
 
-        assertThatThrownBy(() -> service.generateMcqs("notes", 0L, "easy"))
+        assertThatThrownBy(() -> service.generateMcqs("notes", 0L, "easy", "test@example.com"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Question count must be at least 1.");
-        assertThatThrownBy(() -> service.generateMcqs("notes", 21L, "easy"))
+        assertThatThrownBy(() -> service.generateMcqs("notes", 21L, "easy", "test@example.com"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Question count exceeds maximum allowed (20).");
     }
@@ -69,7 +73,7 @@ class GeminiServiceTest {
         try (StubGemini stub = new StubGemini("[{\"front\":\"Q\",\"back\":\"A\"}]")) {
             GeminiService service = service(stub);
 
-            org.assertj.core.api.Assertions.assertThat(service.generateFlashcards("notes", 1L, "easy"))
+            org.assertj.core.api.Assertions.assertThat(service.generateFlashcards("notes", 1L, "easy", "test@example.com"))
                     .isEqualTo("[{\"front\":\"Q\",\"back\":\"A\"}]");
         }
     }
@@ -80,7 +84,7 @@ class GeminiServiceTest {
         try (StubGemini stub = new StubGemini("[" + mcq + "," + mcq + "]", "[{\"question\":\"Why do leaves use sunlight?\",\"option1\":\"For photosynthesis\",\"option2\":\"To sleep\",\"option3\":\"To move\",\"option4\":\"To hide\",\"answer\":1}]")) {
             GeminiService service = service(stub, 2);
 
-            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs("Plants. Light.", 2L, "easy")))
+            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateMcqs("Plants. Light.", 2L, "easy", "test@example.com")))
                     .hasSize(2);
         }
     }
@@ -95,6 +99,30 @@ class GeminiServiceTest {
                 .contains("comprehension");
         org.assertj.core.api.Assertions.assertThat((String) invoke(service, "difficultyGuidance", new Class[]{String.class}, (Object) null))
                 .contains("Medium level");
+    }
+
+    @Test
+    void chargesOnceAndKeepsTheChargeWhenGenerationFails() throws Exception {
+        var limiter = mock(GeminiRequestLimiter.class);
+        try (StubGemini stub = new StubGemini("not json")) {
+            var service = new GeminiService("key", 10, 2, 20, limiter);
+            ReflectionTestUtils.setField(service, "apiUrl", stub.url());
+
+            assertThatThrownBy(() -> service.generateMcqs("notes", 5L, "easy", "u@example.com"))
+                    .isInstanceOf(Exception.class);
+        }
+        verify(limiter).recordRequest("u@example.com");
+        verifyNoMoreInteractions(limiter);
+    }
+
+    @Test
+    void invalidCountIsNotCharged() {
+        var limiter = mock(GeminiRequestLimiter.class);
+        var service = new GeminiService("key", 10, 2, 20, limiter);
+
+        assertThatThrownBy(() -> service.generateMcqs("notes", 0L, "easy", "u@example.com"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(limiter, never()).recordRequest("u@example.com");
     }
 
     @Test

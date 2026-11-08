@@ -14,7 +14,8 @@ import java.io.IOException;
 import java.util.Map;
 
 public class RequestRateLimitFilter extends OncePerRequestFilter {
-    private static final Map<String, Integer> IP_LIMITS = Map.of("login", 10, "register", 5, "generation", 5);
+    private static final Map<String, Integer> IP_LIMITS = Map.of(
+            "login", 10, "register", 5, "google", 10, "reset-send", 5, "reset-verify", 10, "generation", 5);
     private static final int GENERATION_ACCOUNT_LIMIT = 10;
 
     private final ObjectMapper objectMapper;
@@ -28,7 +29,7 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String bucket = "POST".equalsIgnoreCase(request.getMethod()) ? bucketFor(request) : null;
+        String bucket = bucketFor(request);
         if (bucket == null) {
             chain.doFilter(request, response);
             return;
@@ -54,11 +55,19 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
 
     // Match the decoded path Spring MVC routes on, so encoded variants of a route can't skip the limit.
     private static String bucketFor(HttpServletRequest request) {
-        return switch (UrlPathHelper.defaultInstance.getPathWithinApplication(request)) {
-            case "/api/user/login" -> "login";
-            case "/api/user/register" -> "register";
-            case "/ai/generateMcqs", "/ai/generateFlashcards", "/api/upload/pdf",
-                 "/api/mcq/generate-from-pdf", "/api/flashcard/generate-from-pdf" -> "generation";
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        return switch (request.getMethod().toUpperCase()) {
+            case "POST" -> switch (path) {
+                case "/api/user/login" -> "login";
+                case "/api/user/register" -> "register";
+                case "/api/user/google" -> "google";
+                case "/api/user/sendResetCode" -> "reset-send";
+                case "/api/user/verifyResetCode" -> "reset-verify";
+                case "/ai/generateMcqs", "/ai/generateFlashcards", "/api/upload/pdf",
+                     "/api/mcq/generate-from-pdf", "/api/flashcard/generate-from-pdf" -> "generation";
+                default -> null;
+            };
+            case "PUT" -> path.equals("/api/user/resetPassword") ? "reset-verify" : null;
             default -> null;
         };
     }
