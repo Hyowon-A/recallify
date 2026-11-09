@@ -89,11 +89,7 @@ Notes (Compose overrides database settings for local development):
 
 - `server.port` defaults to `8080`.
 - PostgreSQL is configured with `sslmode=require`.
-- `spring.jpa.hibernate.ddl-auto` is `validate`, so the database schema must already be prepared.
-- Apply `db/migrations/2026-10-25-add-reset-code-attempt-count.sql` before deploying the reset-code lockout change.
-- Apply `db/migrations/2026-10-27-add-session-version.sql` before deploying access-token session invalidation.
-- Apply `db/migrations/2026-10-31-add-set-public-id.sql` before deploying opaque set IDs.
-- Apply `db/migrations/2026-11-07-add-user-generation-quota.sql` before deploying the per-user limit of 60 generations per UTC month.
+- `spring.jpa.hibernate.ddl-auto` is `validate`. Flyway builds and updates the schema at startup from `src/main/resources/db/migration/` (`V1__baseline.sql`, then `V2__...`); never edit a migration that has been applied.
 - Multipart uploads are limited to `80MB`.
 - Health/info actuator endpoints are exposed.
 

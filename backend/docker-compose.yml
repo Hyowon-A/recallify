@@ -8,7 +8,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/recallify?sslmode=disable&tcpKeepAlive=true
       SPRING_DATASOURCE_USERNAME: recallify
       SPRING_DATASOURCE_PASSWORD: recallify
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # Flyway builds the schema. Baseline-on-migrate only adopts a local volume created before Flyway;
+      # an empty database still runs V1 normally.
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"
+      SPRING_FLYWAY_BASELINE_VERSION: "1"
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: DEBUG
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-secret-at-least-32-bytes}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
