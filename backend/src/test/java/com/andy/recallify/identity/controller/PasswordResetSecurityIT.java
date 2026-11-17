@@ -67,8 +67,8 @@ class PasswordResetSecurityIT {
     @Test
     void lockoutInvalidatesCodeAndResendAllowsOneSuccessfulReset() throws Exception {
         User user = user("reset@example.com");
-        String oldAccessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
-        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+        String oldAccessToken = jwtUtil.generateAccessToken(user.getId(), user.getSessionVersion());
+        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getId());
         user.setRefreshToken(oldRefreshToken);
         userRepository.saveAndFlush(user);
         PasswordResetCode firstCode = resetCode(user, "123456");
@@ -112,10 +112,10 @@ class PasswordResetSecurityIT {
     void authenticatedPasswordChangeReplacesRefreshSession() throws Exception {
         User user = user("change@example.com");
         user.setPassword(UserService.hashPassword("CorrectHorse9"));
-        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+        String oldRefreshToken = jwtUtil.generateRefreshToken(user.getId());
         user.setRefreshToken(oldRefreshToken);
         userRepository.saveAndFlush(user);
-        String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getSessionVersion());
 
         MvcResult result = mockMvc.perform(put("/api/user/edit")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -142,7 +142,7 @@ class PasswordResetSecurityIT {
     @Test
     void profileEditRejectsEmailChanges() throws Exception {
         User user = user("fixed@example.com");
-        String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getSessionVersion());
 
         mockMvc.perform(put("/api/user/edit")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)

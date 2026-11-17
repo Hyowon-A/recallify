@@ -20,9 +20,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.generationCount = case when u.generationMonth = :month then u.generationCount + 1 else 1 end, "
             + "u.generationMonth = :month "
-            + "where u.email = :email and (u.generationMonth is null or u.generationMonth <> :month or u.generationCount < :limit)")
-    int consumeGeneration(@Param("email") String email, @Param("month") LocalDate month, @Param("limit") int limit);
+            + "where u.id = :userId and (u.generationMonth is null or u.generationMonth <> :month or u.generationCount < :limit)")
+    int consumeGeneration(@Param("userId") Long userId, @Param("month") LocalDate month, @Param("limit") int limit);
 
-    @Query("select case when u.generationMonth = :month then u.generationCount else 0 end from User u where u.email = :email")
-    Optional<Integer> generationsUsed(@Param("email") String email, @Param("month") LocalDate month);
+    @Query("select case when u.generationMonth = :month then u.generationCount else 0 end from User u where u.id = :userId")
+    Optional<Integer> generationsUsed(@Param("userId") Long userId, @Param("month") LocalDate month);
 }

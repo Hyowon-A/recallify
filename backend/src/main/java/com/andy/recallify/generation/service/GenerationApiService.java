@@ -15,6 +15,6 @@ public class GenerationApiService implements GenerationApi {
     }
 
     @Override public String extractTextFromPdf(MultipartFile file) { return pdfUploadService.extractTextFromPdf(file); }
-    @Override public String generateMcqs(String text, Long count, String level, String email) throws Exception { return geminiService.generateMcqs(text, count, level, email); }
-    @Override public String generateFlashcards(String text, Long count, String level, String email) throws Exception { return geminiService.generateFlashcards(text, count, level, email); }
+    @Override public String generateMcqs(String text, Long count, String level, Long userId) throws Exception { return geminiService.generateMcqs(text, count, level, userId); }
+    @Override public String generateFlashcards(String text, Long count, String level, Long userId) throws Exception { return geminiService.generateFlashcards(text, count, level, userId); }
 }

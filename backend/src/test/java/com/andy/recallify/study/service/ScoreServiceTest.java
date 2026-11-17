@@ -22,14 +22,12 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ScoreServiceTest {
     @Mock private ScoreRepository scoreRepository;
-    @Mock private IdentityUserLookup identityUserLookup;
     @InjectMocks private ScoreService scoreService;
 
     @Test
     void recordPersistsScoreForSetAndUser() {
-        when(identityUserLookup.requireIdByEmail("user@example.com")).thenReturn(42L);
 
-        scoreService.record(4L, "user@example.com", 8);
+        scoreService.record(4L, 42L, 8);
 
         ArgumentCaptor<McqScore> captor = ArgumentCaptor.forClass(McqScore.class);
         verify(scoreRepository).save(captor.capture());
@@ -40,23 +38,13 @@ class ScoreServiceTest {
     }
 
     @Test
-    void recordRejectsMissingUser() {
-        when(identityUserLookup.requireIdByEmail("missing@example.com"))
-                .thenThrow(new IllegalArgumentException("User not found"));
-
-        assertThatThrownBy(() -> scoreService.record(5L, "missing@example.com", 8))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
-        verify(scoreRepository, never()).save(any());
-    }
-
-    @Test
     void scoresMapsRepositoryResults() {
         McqScore stored = new McqScore();
         stored.setScore(7);
         Timestamp takenAt = Timestamp.valueOf("2026-10-31 10:00:00");
         stored.setTakenAt(takenAt);
-        when(scoreRepository.findAllBySetId(4L)).thenReturn(List.of(stored));
+        when(scoreRepository.findAllBySetIdAndUserId(4L, 9L)).thenReturn(List.of(stored));
 
-        assertThat(scoreService.scores(4L)).containsExactly(new ScoreEntry(7, takenAt));
+        assertThat(scoreService.scores(4L, 9L)).containsExactly(new ScoreEntry(7, takenAt));
     }
 }

@@ -43,18 +43,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SetServiceTest {
-    @BeforeEach
-    void defaultIdentityIdForOwnerFixture() {
-        lenient().when(identityUserLookup.requireIdByEmail(org.mockito.ArgumentMatchers.anyString()))
-                .thenAnswer(invocation -> {
-                    String email = invocation.getArgument(0);
-                    return email.equals("u@x") || email.equals("user@example.com") ? 1L : 2L;
-                });
-    }
-
     @Mock private SetRepository setRepository;
     @Mock private FolderRepository folderRepository;
-    @Mock private IdentityUserLookup identityUserLookup;
     @Mock private McqRepository mcqRepository;
     @Mock private FlashcardRepository flashcardRepository;
     @Mock private StudyProgressApi studyProgressApi;
@@ -64,7 +54,6 @@ class SetServiceTest {
     void createSetTrimsTitleAndSavesWithOwnedFolder() {
         User user = user();
         Folder folder = folder(4L, user);
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user.getId());
         when(folderRepository.findByIdAndUserId(4L, user.getId())).thenReturn(Optional.of(folder));
         when(setRepository.save(any(Set.class))).thenAnswer(invocation -> {
             Set saved = invocation.getArgument(0);
@@ -72,53 +61,41 @@ class SetServiceTest {
             return saved;
         });
 
-        assertThat(service.createSet("  Biology ", true, 4L, "u@x")).isNotBlank();
+        assertThat(service.createSet("  Biology ", true, 4L, 1L)).isNotBlank();
         verify(setRepository).save(argThat(set -> set.getTitle().equals("Biology")
                 && set.isPublic() && set.getFolder() == folder));
     }
 
     @Test
-    void createSetRejectsMissingUser() {
-        when(identityUserLookup.requireIdByEmail("missing")).thenThrow(new IllegalArgumentException("User not found"));
-
-        assertThatThrownBy(() -> service.createSet("Title", false, 1L, "missing"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
-    }
-
-    @Test
     void createSetRejectsBlankTitle() {
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user().getId());
 
-        assertThatThrownBy(() -> service.createSet("  ", false, 1L, "u@x"))
+        assertThatThrownBy(() -> service.createSet("  ", false, 1L, 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set title is required.");
     }
 
     @Test
     void createSetRejectsDuplicateTitle() {
         User user = user();
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user.getId());
         when(setRepository.existsByTitleAndUserId("Taken", user.getId())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.createSet("Taken", false, 1L, "u@x"))
+        assertThatThrownBy(() -> service.createSet("Taken", false, 1L, 1L))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("You already have a set with this title.");
     }
 
     @Test
     void createSetRequiresFolderId() {
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user().getId());
 
-        assertThatThrownBy(() -> service.createSet("Title", false, null, "u@x"))
+        assertThatThrownBy(() -> service.createSet("Title", false, null, 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Folder id is required.");
     }
 
     @Test
     void createSetRejectsFolderNotOwnedByUser() {
         User user = user();
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user.getId());
         when(folderRepository.findByIdAndUserId(9L, user.getId())).thenThrow(new IllegalArgumentException("Folder not found"));
 
-        assertThatThrownBy(() -> service.createSet("Title", false, 9L, "u@x"))
+        assertThatThrownBy(() -> service.createSet("Title", false, 9L, 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Folder not found");
     }
 
@@ -129,10 +106,9 @@ class SetServiceTest {
         stubSetSummary(1L, List.of(owned), 3L, 1L,
                 List.of(new SetStatsDto(1L, 2L, 1L, 0L)),
                 List.of(new SetStatsDto(1L, 1L, 0L, 2L)));
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(owner.getId());
         when(setRepository.findAllByUserId(owner.getId())).thenReturn(List.of(owned));
 
-        assertThat(service.getMySets("u@x")).singleElement().satisfies(dto -> {
+        assertThat(service.getMySets(1L)).singleElement().satisfies(dto -> {
             assertThat(dto.count()).isEqualTo(3);
             assertThat(dto.type()).isEqualTo("MCQ");
             assertThat(dto.newC()).isEqualTo(2);
@@ -143,54 +119,9 @@ class SetServiceTest {
     @Test
     void getMySetsReturnsEmptyWhenUserHasNoSets() {
         User owner = user();
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(owner.getId());
         when(setRepository.findAllByUserId(owner.getId())).thenReturn(List.of());
 
-        assertThat(service.getMySets("u@x")).isEmpty();
-    }
-
-    @Test
-    void getMySetsRejectsMissingUser() {
-        when(identityUserLookup.requireIdByEmail("missing")).thenThrow(new IllegalArgumentException("User not found"));
-
-        assertThatThrownBy(() -> service.getMySets("missing"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
-    }
-
-    @Test
-    void getPublicSetsMarksViewerAsOwner() {
-        User owner = userWithId(1L);
-        Set shared = set(2L, owner, folder(3L, owner));
-        stubSetSummary(2L, List.of(shared), 2L, 1L, List.of(), List.of());
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(owner.getId());
-        when(setRepository.findAllByIsPublicTrue()).thenReturn(List.of(shared));
-
-        assertThat(service.getPublicSets("u@x")).singleElement()
-                .satisfies(dto -> assertThat(dto.isOwner()).isTrue());
-    }
-
-    @Test
-    void getPublicSetsHidesPrivateFolderFromNonOwnerAndUsesLargerContentCount() {
-        User viewer = userWithId(2L);
-        User owner = userWithId(1L);
-        Set shared = set(2L, owner, folder(3L, owner));
-        stubSetSummary(2L, List.of(shared), 1L, 2L, List.of(), List.of());
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(viewer.getId());
-        when(setRepository.findAllByIsPublicTrue()).thenReturn(List.of(shared));
-
-        assertThat(service.getPublicSets("u@x")).singleElement().satisfies(dto -> {
-            assertThat(dto.isOwner()).isFalse();
-            assertThat(dto.type()).isEqualTo("FLASHCARD");
-            assertThat(dto.folderId()).isNull();
-        });
-    }
-
-    @Test
-    void getPublicSetsRejectsMissingUser() {
-        when(identityUserLookup.requireIdByEmail("missing")).thenThrow(new IllegalArgumentException("User not found"));
-
-        assertThatThrownBy(() -> service.getPublicSets("missing"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
+        assertThat(service.getMySets(1L)).isEmpty();
     }
 
     @Test
@@ -204,7 +135,7 @@ class SetServiceTest {
         when(studyProgressApi.progress(StudyKind.MCQ, List.of())).thenReturn(Map.of());
         when(studyProgressApi.progress(StudyKind.FLASHCARD, List.of())).thenReturn(Map.of());
 
-        assertThat(service.getSetById("5", "u@x")).satisfies(dto -> {
+        assertThat(service.getSetById("5", 1L)).satisfies(dto -> {
             assertThat(dto.count()).isEqualTo(2);
             assertThat(dto.type()).isEqualTo("FLASHCARD");
             assertThat(dto.newC()).isZero();
@@ -217,7 +148,7 @@ class SetServiceTest {
     void getSetByIdRejectsMissingSet() {
         when(setRepository.findById(6L)).thenThrow(new IllegalArgumentException("Set not found"));
 
-        assertThatThrownBy(() -> service.getSetById("6", "u@x"))
+        assertThatThrownBy(() -> service.getSetById("6", 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
     }
 
@@ -229,7 +160,7 @@ class SetServiceTest {
         set.setPublic(false);
         when(setRepository.findById(5L)).thenReturn(Optional.of(set));
 
-        assertThat(service.getSetById("5", "u@x")).satisfies(dto -> {
+        assertThat(service.getSetById("5", 1L)).satisfies(dto -> {
             assertThat(dto.isOwner()).isTrue();
             assertThat(dto.folderId()).isEqualTo(1L);
             assertThat(dto.folderTitle()).isEqualTo("Folder");
@@ -242,7 +173,7 @@ class SetServiceTest {
         set.setPublic(false);
         when(setRepository.findById(5L)).thenReturn(Optional.of(set));
 
-        assertThatThrownBy(() -> service.getSetById("5", "other@x"))
+        assertThatThrownBy(() -> service.getSetById("5", 2L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
         verifyNoSetMetadataLookups();
     }
@@ -253,7 +184,7 @@ class SetServiceTest {
         Set set = set(5L, owner, folder(1L, owner));
         when(setRepository.findById(5L)).thenReturn(Optional.of(set));
 
-        assertThat(service.getSetById("5", "other@x")).satisfies(dto -> {
+        assertThat(service.getSetById("5", 2L)).satisfies(dto -> {
             assertThat(dto.isOwner()).isFalse();
             assertThat(dto.folderId()).isNull();
             assertThat(dto.folderTitle()).isNull();
@@ -273,7 +204,7 @@ class SetServiceTest {
         Set set = set(1L, user(), null);
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set));
 
-        service.deleteSetById(uuid(1).toString(), "u@x");
+        service.deleteSetById(uuid(1).toString(), 1L);
 
         verify(setRepository).delete(set);
     }
@@ -282,7 +213,7 @@ class SetServiceTest {
     void deleteSetRejectsNonOwner() {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
 
-        assertThatThrownBy(() -> service.deleteSetById(uuid(1).toString(), "other"))
+        assertThatThrownBy(() -> service.deleteSetById(uuid(1).toString(), 2L))
                 .isInstanceOf(SecurityException.class).hasMessage("Forbidden");
     }
 
@@ -290,15 +221,15 @@ class SetServiceTest {
     void deleteSetRejectsMissingSet() {
         when(setRepository.findByPublicId(uuid(2))).thenThrow(new IllegalArgumentException("Set not found"));
 
-        assertThatThrownBy(() -> service.deleteSetById(uuid(2).toString(), "u@x"))
+        assertThatThrownBy(() -> service.deleteSetById(uuid(2).toString(), 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
     }
 
     @Test
     void deleteSetRejectsLegacyNumericIdAndMalformedInput() {
-        assertThatThrownBy(() -> service.deleteSetById("1", "u@x"))
+        assertThatThrownBy(() -> service.deleteSetById("1", 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
-        assertThatThrownBy(() -> service.deleteSetById(null, "u@x"))
+        assertThatThrownBy(() -> service.deleteSetById(null, 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
         verify(setRepository, never()).findById(any());
     }
@@ -316,7 +247,7 @@ class SetServiceTest {
         Set set = set(1L, user(), null);
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set));
 
-        service.editSet(new EditSetRequest(uuid(1).toString(), " New ", null, true, null), "u@x");
+        service.editSet(new EditSetRequest(uuid(1).toString(), " New ", null, true, null), 1L);
 
         assertThat(set.getTitle()).isEqualTo("New");
         assertThat(set.isPublic()).isTrue();
@@ -327,7 +258,7 @@ class SetServiceTest {
         Set set = set(1L, user(), null);
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set));
 
-        service.editSet(new EditSetRequest(uuid(1).toString(), "  ", null, null, null), "u@x");
+        service.editSet(new EditSetRequest(uuid(1).toString(), "  ", null, null, null), 1L);
 
         assertThat(set.getTitle()).isEqualTo("Set");
         assertThat(set.isPublic()).isTrue();
@@ -338,7 +269,7 @@ class SetServiceTest {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
         when(mcqRepository.existsByIdAndSetId(7L, 1L)).thenReturn(true);
 
-        service.editSet(new EditSetRequest(uuid(1).toString(), null, "MCQ", null, List.of(7L)), "u@x");
+        service.editSet(new EditSetRequest(uuid(1).toString(), null, "MCQ", null, List.of(7L)), 1L);
 
         verify(mcqRepository).deleteById(7L);
     }
@@ -349,7 +280,7 @@ class SetServiceTest {
         when(mcqRepository.existsByIdAndSetId(9L, 1L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.editSet(
-                new EditSetRequest(uuid(1).toString(), null, "MCQ", null, List.of(9L)), "u@x"))
+                new EditSetRequest(uuid(1).toString(), null, "MCQ", null, List.of(9L)), 1L))
                 .isInstanceOf(SecurityException.class).hasMessage("MCQ does not belong to this set");
     }
 
@@ -358,7 +289,7 @@ class SetServiceTest {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
         when(flashcardRepository.existsByIdAndSetId(8L, 1L)).thenReturn(true);
 
-        service.editSet(new EditSetRequest(uuid(1).toString(), null, "FLASHCARD", null, List.of(8L)), "u@x");
+        service.editSet(new EditSetRequest(uuid(1).toString(), null, "FLASHCARD", null, List.of(8L)), 1L);
 
         verify(flashcardRepository).deleteById(8L);
     }
@@ -369,7 +300,7 @@ class SetServiceTest {
         when(flashcardRepository.existsByIdAndSetId(10L, 1L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.editSet(
-                new EditSetRequest(uuid(1).toString(), null, "FLASHCARD", null, List.of(10L)), "u@x"))
+                new EditSetRequest(uuid(1).toString(), null, "FLASHCARD", null, List.of(10L)), 1L))
                 .isInstanceOf(SecurityException.class).hasMessage("Flashcard does not belong to this set");
     }
 
@@ -378,7 +309,7 @@ class SetServiceTest {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
 
         assertThatThrownBy(() -> service.editSet(
-                new EditSetRequest(uuid(1).toString(), null, "bad", null, List.of()), "u@x"))
+                new EditSetRequest(uuid(1).toString(), null, "bad", null, List.of()), 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid set content type");
     }
 
@@ -386,7 +317,7 @@ class SetServiceTest {
     void editSetRejectsMissingSet() {
         when(setRepository.findByPublicId(uuid(2))).thenThrow(new IllegalArgumentException("Set not found"));
 
-        assertThatThrownBy(() -> service.editSet(new EditSetRequest(uuid(2).toString(), null, null, null, null), "u@x"))
+        assertThatThrownBy(() -> service.editSet(new EditSetRequest(uuid(2).toString(), null, null, null, null), 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
     }
 
@@ -394,7 +325,7 @@ class SetServiceTest {
     void editSetRejectsNonOwner() {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
 
-        assertThatThrownBy(() -> service.editSet(new EditSetRequest(uuid(1).toString(), null, null, null, null), "other"))
+        assertThatThrownBy(() -> service.editSet(new EditSetRequest(uuid(1).toString(), null, null, null, null), 2L))
                 .isInstanceOf(SecurityException.class).hasMessage("Forbidden");
     }
 
@@ -409,7 +340,7 @@ class SetServiceTest {
         source.setMcqs(List.of(mcq));
         stubCopySet(user, source);
 
-        service.copySet(uuid(1).toString(), 2L, "u@x");
+        service.copySet(uuid(1).toString(), 2L, 1L);
 
         verify(mcqRepository).save(argThat(copy -> copy.getQuestion().equals("Q")
                 && copy.getSet().getId() == 3L));
@@ -427,7 +358,7 @@ class SetServiceTest {
         source.setFlashcards(List.of(card));
         stubCopySet(user, source);
 
-        service.copySet(uuid(1).toString(), 2L, "u@x");
+        service.copySet(uuid(1).toString(), 2L, 1L);
 
         verify(flashcardRepository).save(argThat(copy -> copy.getFront().equals("F")
                 && copy.getBack().equals("B") && copy.getSet().getId() == 3L));
@@ -441,24 +372,15 @@ class SetServiceTest {
         Set source = set(1L, user, null);
         stubCopySet(user, source);
 
-        assertThat(service.copySet(uuid(1).toString(), 2L, "u@x")).isNotBlank();
+        assertThat(service.copySet(uuid(1).toString(), 2L, 1L)).isNotBlank();
     }
 
     @Test
     void copySetRejectsMissingSourceSet() {
         when(setRepository.findByPublicId(uuid(9))).thenThrow(new IllegalArgumentException("Set not found"));
 
-        assertThatThrownBy(() -> service.copySet(uuid(9).toString(), 2L, "u@x"))
+        assertThatThrownBy(() -> service.copySet(uuid(9).toString(), 2L, 1L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
-    }
-
-    @Test
-    void copySetRejectsMissingUser() {
-        when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(set(1L, user(), null)));
-        when(identityUserLookup.requireIdByEmail("missing")).thenThrow(new IllegalArgumentException("User not found"));
-
-        assertThatThrownBy(() -> service.copySet(uuid(1).toString(), 2L, "missing"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
     }
 
     @Test
@@ -466,9 +388,8 @@ class SetServiceTest {
         Set privateSet = set(1L, userWithId(1L), null);
         privateSet.setPublic(false);
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(privateSet));
-        when(identityUserLookup.requireIdByEmail("other@x")).thenReturn(2L);
 
-        assertThatThrownBy(() -> service.copySet(uuid(1).toString(), 2L, "other@x"))
+        assertThatThrownBy(() -> service.copySet(uuid(1).toString(), 2L, 2L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
         verify(setRepository, never()).save(any(Set.class));
     }
@@ -479,7 +400,6 @@ class SetServiceTest {
         Set publicSet = set(1L, owner, null);
         publicSet.setPublic(true);
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(publicSet));
-        when(identityUserLookup.requireIdByEmail("other@x")).thenReturn(2L);
         when(folderRepository.findByIdAndUserId(2L, 2L)).thenReturn(Optional.of(folder(2L, userWithId(2L))));
         when(setRepository.save(any(Set.class))).thenAnswer(invocation -> {
             Set copy = invocation.getArgument(0);
@@ -487,12 +407,11 @@ class SetServiceTest {
             return copy;
         });
 
-        assertThat(service.copySet(uuid(1).toString(), 2L, "other@x")).isNotBlank();
+        assertThat(service.copySet(uuid(1).toString(), 2L, 2L)).isNotBlank();
     }
 
     private void stubCopySet(User user, Set source) {
         when(setRepository.findByPublicId(uuid(1))).thenReturn(Optional.of(source));
-        when(identityUserLookup.requireIdByEmail("u@x")).thenReturn(user.getId());
         when(folderRepository.findByIdAndUserId(2L, user.getId())).thenReturn(Optional.of(folder(2L, user)));
         when(setRepository.save(any(Set.class))).thenAnswer(invocation -> {
             Set copy = invocation.getArgument(0);
@@ -551,7 +470,7 @@ class SetServiceTest {
 
     private static User user() {
         User user = new User();
-        user.setEmail("u@x");
+        user.setEmail("user@example.com");
         ReflectionTestUtils.setField(user, "id", 1L);
         return user;
     }

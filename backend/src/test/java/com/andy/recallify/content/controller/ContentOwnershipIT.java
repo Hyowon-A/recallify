@@ -94,8 +94,8 @@ class ContentOwnershipIT {
         studyProgressApi.initialize(StudyKind.FLASHCARD, java.util.List.of(flashcard.getId()));
         studyProgressApi.initialize(StudyKind.MCQ, java.util.List.of(mcq.getId()));
 
-        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getEmail(), owner.getSessionVersion());
-        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail(), viewer.getSessionVersion());
+        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getId(), owner.getSessionVersion());
+        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getId(), viewer.getSessionVersion());
         privateSetId = privateSet.getId();
         privateSetPublicId = privateSet.getPublicId().toString();
         publicSetPublicId = publicSet.getPublicId().toString();

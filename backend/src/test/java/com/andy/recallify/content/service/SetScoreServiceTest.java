@@ -28,29 +28,29 @@ class SetScoreServiceTest {
     void storeRecordsScoreForOwner() {
         when(setLookup.resolveId("set-uuid")).thenReturn(4L);
 
-        service.store("set-uuid", 8, "owner@x");
+        service.store("set-uuid", 8, 7L);
 
-        verify(setLookup).requireOwner(4L, "owner@x");
-        verify(scoreApi).record(4L, "owner@x", 8);
+        verify(setLookup).requireOwner(4L, 7L);
+        verify(scoreApi).record(4L, 7L, 8);
     }
 
     @Test
     void storeRejectsNonOwnerBeforeRecording() {
         when(setLookup.resolveId("set-uuid")).thenReturn(4L);
-        doThrow(new SecurityException("Forbidden")).when(setLookup).requireOwner(4L, "viewer@x");
+        doThrow(new SecurityException("Forbidden")).when(setLookup).requireOwner(4L, 8L);
 
-        assertThatThrownBy(() -> service.store("set-uuid", 8, "viewer@x"))
+        assertThatThrownBy(() -> service.store("set-uuid", 8, 8L))
                 .isInstanceOf(SecurityException.class);
-        verify(scoreApi, never()).record(anyLong(), anyString(), anyInt());
+        verify(scoreApi, never()).record(anyLong(), anyLong(), anyInt());
     }
 
     @Test
     void scoresRequireOwnerOrPublicAccess() {
         List<ScoreEntry> entries = List.of(new ScoreEntry(7, null));
         when(setLookup.resolveId("set-uuid")).thenReturn(4L);
-        when(scoreApi.scores(4L)).thenReturn(entries);
+        when(scoreApi.scores(4L, 8L)).thenReturn(entries);
 
-        assertThat(service.scores("set-uuid", "viewer@x")).isSameAs(entries);
-        verify(setLookup).requireOwnerOrPublic(4L, "viewer@x");
+        assertThat(service.scores("set-uuid", 8L)).isSameAs(entries);
+        verify(setLookup).requireOwnerOrPublic(4L, 8L);
     }
 }

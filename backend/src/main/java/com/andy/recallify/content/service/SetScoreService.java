@@ -18,15 +18,15 @@ public class SetScoreService {
         this.scoreApi = scoreApi;
     }
 
-    public void store(String setPublicId, int score, String email) {
+    public void store(String setPublicId, int score, Long userId) {
         Long setId = setLookup.resolveId(setPublicId);
-        setLookup.requireOwner(setId, email);
-        scoreApi.record(setId, email, score);
+        setLookup.requireOwner(setId, userId);
+        scoreApi.record(setId, userId, score);
     }
 
-    public List<ScoreEntry> scores(String setPublicId, String email) {
+    public List<ScoreEntry> scores(String setPublicId, Long userId) {
         Long setId = setLookup.resolveId(setPublicId);
-        setLookup.requireOwnerOrPublic(setId, email);
-        return scoreApi.scores(setId);
+        setLookup.requireOwnerOrPublic(setId, userId);
+        return scoreApi.scores(setId, userId);
     }
 }

@@ -1,5 +1,7 @@
 package com.andy.recallify.study.service;
 
+import com.andy.recallify.shared.error.NotFoundException;
+
 import com.andy.recallify.study.api.StudyItemProgress;
 import com.andy.recallify.study.api.StudyKind;
 import com.andy.recallify.study.api.StudyProgressApi;
@@ -55,12 +57,12 @@ public class StudyProgressService implements StudyProgressApi {
         Instant now = Instant.now();
         switch (kind) {
             case MCQ -> {
-                McqSRS srs = mcqRepository.findByMcqId(id).orElseThrow(() -> new IllegalArgumentException("MCQ not found"));
+                McqSRS srs = mcqRepository.findByMcqId(id).orElseThrow(() -> new NotFoundException("MCQ not found"));
                 applyReview(srs, grade, now);
                 mcqRepository.save(srs);
             }
             case FLASHCARD -> {
-                FlashcardSRS srs = flashcardRepository.findByFlashcardId(id).orElseThrow(() -> new IllegalArgumentException("Flashcard not found"));
+                FlashcardSRS srs = flashcardRepository.findByFlashcardId(id).orElseThrow(() -> new NotFoundException("Flashcard not found"));
                 applyReview(srs, grade, now);
                 flashcardRepository.save(srs);
             }

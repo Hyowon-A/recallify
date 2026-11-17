@@ -1,5 +1,7 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.shared.error.NotFoundException;
+
 import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.generation.api.GenerationApi;
 import com.andy.recallify.content.dto.FlashcardDto;
@@ -38,22 +40,22 @@ public class FlashcardService {
         this.contentSetLookup = contentSetLookup;
     }
 
-    public void generateAndSaveFlashcardsFromPdf(Long setId, MultipartFile file, Long count, String level, String email) throws Exception {
-        contentSetLookup.requireOwner(setId, email);
+    public void generateAndSaveFlashcardsFromPdf(Long setId, MultipartFile file, Long count, String level, Long userId) throws Exception {
+        contentSetLookup.requireOwner(setId, userId);
         Set set = setRepository.findById(setId)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+                .orElseThrow(() -> new NotFoundException("Set not found"));
 
         String extractedText = generationApi.extractTextFromPdf(file);
 
-        String rawJson = generationApi.generateFlashcards(extractedText, count, level, email);
+        String rawJson = generationApi.generateFlashcards(extractedText, count, level, userId);
 
         List<Flashcard> flashcards = flashcardParser.parse(rawJson, set);  // attach set to each flashcard
 
         studyProgressApi.initialize(StudyKind.FLASHCARD, flashcardRepository.saveAll(flashcards).stream().map(Flashcard::getId).toList());
     }
 
-    public List<FlashcardDto> getFlashcards(Long setId, String email) {
-        contentSetLookup.requireOwnerOrPublic(setId, email);
+    public List<FlashcardDto> getFlashcards(Long setId, Long userId) {
+        contentSetLookup.requireOwnerOrPublic(setId, userId);
         List<Flashcard> flashcards = flashcardRepository.findBySetId(setId);
         Map<Long, StudyItemProgress> progress = studyProgressApi.progress(StudyKind.FLASHCARD, flashcards.stream().map(Flashcard::getId).toList());
         return flashcards.stream()
@@ -62,7 +64,7 @@ public class FlashcardService {
     }
 
     private FlashcardDto toFlashcard(Flashcard flashcard, StudyItemProgress flashcardSRS) {
-        if (flashcardSRS == null) throw new IllegalArgumentException("Flashcard not found");
+        if (flashcardSRS == null) throw new NotFoundException("Flashcard not found");
 
         return new FlashcardDto(flashcard.getId(), flashcard.getFront(), flashcard.getBack(),
                                 flashcardSRS.intervalHours(), flashcardSRS.ef(), flashcardSRS.repetitions(),
@@ -70,10 +72,10 @@ public class FlashcardService {
     }
 
     @Transactional
-    public void updateFlashcardSRS(Long flashcardId, int grade, String email) {
+    public void updateFlashcardSRS(Long flashcardId, int grade, Long userId) {
         Flashcard flashcard = flashcardRepository.findById(flashcardId)
-                .orElseThrow(() -> new IllegalArgumentException("Flashcard not found"));
-        contentSetLookup.requireOwner(flashcard.getSet().getId(), email);
+                .orElseThrow(() -> new NotFoundException("Flashcard not found"));
+        contentSetLookup.requireOwner(flashcard.getSet().getId(), userId);
         studyProgressApi.review(StudyKind.FLASHCARD, flashcardId, grade);
     }
 }

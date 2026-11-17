@@ -1,5 +1,7 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.shared.error.NotFoundException;
+
 import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.generation.api.GenerationApi;
 import com.andy.recallify.study.api.StudyItemProgress;
@@ -39,22 +41,22 @@ public class McqService {
         this.contentSetLookup = contentSetLookup;
     }
 
-    public void generateAndSaveMcqsFromPdf(Long mcqSetId, MultipartFile file, Long count, String level, String email) throws Exception {
-        contentSetLookup.requireOwner(mcqSetId, email);
+    public void generateAndSaveMcqsFromPdf(Long mcqSetId, MultipartFile file, Long count, String level, Long userId) throws Exception {
+        contentSetLookup.requireOwner(mcqSetId, userId);
         Set set = setRepository.findById(mcqSetId)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+                .orElseThrow(() -> new NotFoundException("Set not found"));
 
         String extractedText = generationApi.extractTextFromPdf(file);
 
-        String rawJson = generationApi.generateMcqs(extractedText, count, level, email);
+        String rawJson = generationApi.generateMcqs(extractedText, count, level, userId);
 
         List<Mcq> mcqs = mcqParser.parse(rawJson, set);  // attach set to each mcq
 
         studyProgressApi.initialize(StudyKind.MCQ, mcqRepository.saveAll(mcqs).stream().map(Mcq::getId).toList());
     }
 
-    public List<McqDto> getMcqs(Long setId, String email) {
-        contentSetLookup.requireOwnerOrPublic(setId, email);
+    public List<McqDto> getMcqs(Long setId, Long userId) {
+        contentSetLookup.requireOwnerOrPublic(setId, userId);
         List<Mcq> mcqs = mcqRepository.findBySetId(setId);
         Map<Long, StudyItemProgress> progress = studyProgressApi.progress(StudyKind.MCQ, mcqs.stream().map(Mcq::getId).toList());
         return mcqs.stream()
@@ -71,17 +73,17 @@ public class McqService {
                 new OptionDto("D", m.getOption4(), ans == 4, m.getExplanation4())
         );
 
-        if (mcqSRS == null) throw new IllegalArgumentException("MCQ not found");
+        if (mcqSRS == null) throw new NotFoundException("MCQ not found");
 
         return new McqDto(m.getId(), m.getQuestion(), "", options,
                             mcqSRS.intervalHours(), mcqSRS.ef(), mcqSRS.repetitions(), mcqSRS.state());
     }
 
     @Transactional
-    public void updateMcqSRS(Long mcqId, int grade, String email) {
+    public void updateMcqSRS(Long mcqId, int grade, Long userId) {
         Mcq mcq = mcqRepository.findById(mcqId)
-                .orElseThrow(() -> new IllegalArgumentException("MCQ not found"));
-        contentSetLookup.requireOwner(mcq.getSet().getId(), email);
+                .orElseThrow(() -> new NotFoundException("MCQ not found"));
+        contentSetLookup.requireOwner(mcq.getSet().getId(), userId);
         studyProgressApi.review(StudyKind.MCQ, mcqId, grade);
     }
 }

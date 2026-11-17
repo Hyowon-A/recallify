@@ -37,9 +37,9 @@ class FlashcardServiceTest {
     @Test
     void generationChecksOwnershipBeforeCallingGenerationApi() throws Exception {
         var file = new MockMultipartFile("file", "notes.pdf", "application/pdf", new byte[]{1});
-        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, "viewer@example.com");
+        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, 8L);
 
-        assertThatThrownBy(() -> service.generateAndSaveFlashcardsFromPdf(3L, file, 2L, "easy", "viewer@example.com"))
+        assertThatThrownBy(() -> service.generateAndSaveFlashcardsFromPdf(3L, file, 2L, "easy", 8L))
                 .isInstanceOf(SecurityException.class);
 
         verifyNoInteractions(generationApi, flashcardParser, flashcardRepository, studyProgressApi);
@@ -50,10 +50,10 @@ class FlashcardServiceTest {
         when(flashcardRepository.findBySetId(3L)).thenReturn(List.of());
         when(studyProgressApi.progress(any(), anyList())).thenReturn(Map.of());
 
-        List<FlashcardDto> result = service.getFlashcards(3L, "viewer@example.com");
+        List<FlashcardDto> result = service.getFlashcards(3L, 8L);
 
         assertThat(result).isEmpty();
-        verify(contentSetLookup).requireOwnerOrPublic(3L, "viewer@example.com");
+        verify(contentSetLookup).requireOwnerOrPublic(3L, 8L);
     }
 
     @Test
@@ -63,9 +63,9 @@ class FlashcardServiceTest {
         Flashcard card = new Flashcard();
         card.setSet(set);
         when(flashcardRepository.findById(11L)).thenReturn(Optional.of(card));
-        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, "viewer@example.com");
+        doThrow(new SecurityException("Forbidden")).when(contentSetLookup).requireOwner(3L, 8L);
 
-        assertThatThrownBy(() -> service.updateFlashcardSRS(11L, 3, "viewer@example.com"))
+        assertThatThrownBy(() -> service.updateFlashcardSRS(11L, 3, 8L))
                 .isInstanceOf(SecurityException.class);
 
         verifyNoInteractions(studyProgressApi);

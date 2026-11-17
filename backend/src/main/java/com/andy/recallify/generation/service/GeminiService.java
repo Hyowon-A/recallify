@@ -88,9 +88,9 @@ public class GeminiService {
      * Call budget per request: 1 topic-planning call (skipped for a single batch), one
      * generation call per batch (max 2 by default), and at most 1 refill call.
      */
-    public String generateMcqs(String inputText, Long count, String level, String email) throws Exception {
+    public String generateMcqs(String inputText, Long count, String level, Long userId) throws Exception {
         int targetCount = normalizeTargetCount(count);
-        chargeGeneration(email);
+        chargeGeneration(userId);
         return buildMcqs(inputText, targetCount, level);
     }
 
@@ -174,8 +174,8 @@ public class GeminiService {
         return MAPPER.writeValueAsString(ordered.subList(0, targetCount));
     }
 
-    public String generateFlashcards(String inputText, Long count, String level, String email) throws Exception {
-        chargeGeneration(email);
+    public String generateFlashcards(String inputText, Long count, String level, Long userId) throws Exception {
+        chargeGeneration(userId);
         return buildFlashcards(inputText, count, level);
     }
 
@@ -225,8 +225,8 @@ public class GeminiService {
 
     // One unit per user-facing generation, however many provider calls it makes. Never refunded:
     // a failed generation may still have been billed by Gemini, and the quota exists to cap spend.
-    private void chargeGeneration(String email) {
-        if (requestLimiter != null) requestLimiter.recordRequest(email);
+    private void chargeGeneration(Long userId) {
+        if (requestLimiter != null) requestLimiter.recordRequest(userId);
     }
 
     private static long msSince(long startNs) {
