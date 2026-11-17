@@ -6,7 +6,7 @@ import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
-import { errorMessage, isAbortError } from "../error";
+import { errorMessage, isAbortError, responseError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { estimateNextInterval, isStudyableSrsState } from "../srs";
 
@@ -59,7 +59,7 @@ export default function LearnFlashcard() {
         const res = await fetchWithAuth(`${API_BASE_URL}/flashcard/get/${setId}`, {
           signal: ctl.signal,
         });
-        if (!res.ok) throw new Error(await res.text());
+        if (!res.ok) throw new Error(await responseError(res));
 
         const data = await res.json();
         const arr: Flashcard[] = Array.isArray(data)

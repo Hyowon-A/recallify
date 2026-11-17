@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Sparkles, Upload, X } from "lucide-react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
+import { responseError } from "../error";
 import { useTranslation } from "react-i18next";
 
 const MAX_COUNT = 20;
@@ -117,7 +118,7 @@ export default function CreateModal({
       });
 
       if (!createRes.ok) {
-        const message = await createRes.text();
+        const message = await responseError(createRes);
         throw new Error(`Create set failed: ${message}`);
       }
 
@@ -140,7 +141,7 @@ export default function CreateModal({
 
       if (!genRes.ok) {
         throw new Error(
-          (await genRes.text()) || `Generation failed (${genRes.status})`,
+          (await responseError(genRes)) || `Generation failed (${genRes.status})`,
         );
       }
       generationSucceeded = true;
@@ -158,7 +159,7 @@ export default function CreateModal({
             console.error("Failed to delete incomplete set", {
               setId,
               status: deleteRes.status,
-              response: await deleteRes.text(),
+              response: await responseError(deleteRes),
             });
           }
         } catch (cleanupError) {
