@@ -17,36 +17,32 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ContentSetLookupServiceTest {
     @Mock private SetRepository setRepository;
-    @Mock private IdentityUserLookup identityUserLookup;
     @InjectMocks private ContentSetLookupService service;
 
     @Test
     void ownerCanReadPrivateSetAndWriteToIt() {
         when(setRepository.findById(1L)).thenReturn(Optional.of(set(7L, false)));
-        when(identityUserLookup.requireIdByEmail("owner@example.com")).thenReturn(7L);
 
-        service.requireOwnerOrPublic(1L, "owner@example.com");
-        service.requireOwner(1L, "owner@example.com");
+        service.requireOwnerOrPublic(1L, 7L);
+        service.requireOwner(1L, 7L);
     }
 
     @Test
     void nonOwnerCanReadPublicSetButCannotWrite() {
         when(setRepository.findById(1L)).thenReturn(Optional.of(set(7L, true)));
-        when(identityUserLookup.requireIdByEmail("viewer@example.com")).thenReturn(8L);
 
-        service.requireOwnerOrPublic(1L, "viewer@example.com");
-        assertThatThrownBy(() -> service.requireOwner(1L, "viewer@example.com"))
+        service.requireOwnerOrPublic(1L, 8L);
+        assertThatThrownBy(() -> service.requireOwner(1L, 8L))
                 .isInstanceOf(SecurityException.class);
     }
 
     @Test
     void nonOwnerCannotReadOrWritePrivateSet() {
         when(setRepository.findById(1L)).thenReturn(Optional.of(set(7L, false)));
-        when(identityUserLookup.requireIdByEmail("viewer@example.com")).thenReturn(8L);
 
-        assertThatThrownBy(() -> service.requireOwnerOrPublic(1L, "viewer@example.com"))
+        assertThatThrownBy(() -> service.requireOwnerOrPublic(1L, 8L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
-        assertThatThrownBy(() -> service.requireOwner(1L, "viewer@example.com"))
+        assertThatThrownBy(() -> service.requireOwner(1L, 8L))
                 .isInstanceOf(SecurityException.class);
     }
 
@@ -54,9 +50,9 @@ class ContentSetLookupServiceTest {
     void missingSetIsRejectedForReadsAndWrites() {
         when(setRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.requireOwnerOrPublic(1L, "viewer@example.com"))
+        assertThatThrownBy(() -> service.requireOwnerOrPublic(1L, 8L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
-        assertThatThrownBy(() -> service.requireOwner(1L, "viewer@example.com"))
+        assertThatThrownBy(() -> service.requireOwner(1L, 8L))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Set not found");
     }
 

@@ -19,7 +19,7 @@ public class GeminiController {
     }
 
     @PostMapping("/generateMcqs")
-    public ResponseEntity<?> generateMcqs(@RequestBody Map<String, String> request, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> generateMcqs(@RequestBody Map<String, String> request, @AuthenticationPrincipal Long userId) {
         String inputText = request.get("text");
         Long count = Long.parseLong(request.get("count"));
         String level = request.get("level");
@@ -28,7 +28,7 @@ public class GeminiController {
         }
 
         try {
-            String jsonMcqs = geminiService.generateMcqs(inputText, count, level, email);
+            String jsonMcqs = geminiService.generateMcqs(inputText, count, level, userId);
             return ResponseEntity.ok(Map.of("mcqs", jsonMcqs));
         } catch (GeminiRequestLimitExceededException e) {
             return ResponseEntity.status(429).body(Map.of("error", "Monthly generation limit reached"));
@@ -40,7 +40,7 @@ public class GeminiController {
     }
 
     @PostMapping("/generateFlashcards")
-    public ResponseEntity<?> generateFlashcards(@RequestBody Map<String, String> request, @AuthenticationPrincipal String email) {
+    public ResponseEntity<?> generateFlashcards(@RequestBody Map<String, String> request, @AuthenticationPrincipal Long userId) {
         String inputText = request.get("text");
         Long count = Long.parseLong(request.get("count"));
         String level = request.get("level");
@@ -49,7 +49,7 @@ public class GeminiController {
         }
 
         try {
-            String jsonFlashcards = geminiService.generateFlashcards(inputText, count, level, email);
+            String jsonFlashcards = geminiService.generateFlashcards(inputText, count, level, userId);
             return ResponseEntity.ok(Map.of("mcqs", jsonFlashcards));
         } catch (GeminiRequestLimitExceededException e) {
             return ResponseEntity.status(429).body(Map.of("error", "Monthly generation limit reached"));

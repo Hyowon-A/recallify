@@ -19,10 +19,10 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(jwtSecretKey.getBytes());
     }
 
-    public String generateAccessToken(String email, long sessionVersion) {
+    public String generateAccessToken(Long userId, long sessionVersion) {
         long EXPIRATION_TIME = 1000 * 60 * 15; // 15 minutes
         return Jwts.builder()
-                .subject(email)
+                .subject(userId.toString())
                 .claim("session_version", sessionVersion)
                 .claim("token_type", "access")
                 .issuedAt(new Date())
@@ -31,10 +31,10 @@ public class JwtUtil {
                 .compact();
     }
 
-    public String generateRefreshToken(String email) {
+    public String generateRefreshToken(Long userId) {
         long EXPIRATION_TIME = 1000L * 60 * 60 * 24 * 7; // 7 days
         return Jwts.builder()
-                .subject(email)
+                .subject(userId.toString())
                 .id(UUID.randomUUID().toString())
                 .claim("token_type", "refresh")
                 .issuedAt(new Date())
@@ -43,13 +43,18 @@ public class JwtUtil {
                 .compact();
     }
 
-    public String extractEmail(String token) {
-        return Jwts.parser()
+    public Long extractUserId(String token) {
+        String subject = Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
+        try {
+            return Long.valueOf(subject);
+        } catch (NumberFormatException e) { // e.g. a pre-ID token whose subject was an email
+            throw new JwtException("Token subject is not a user id");
+        }
     }
 
     public Long extractSessionVersion(String token) {

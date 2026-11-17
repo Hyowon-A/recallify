@@ -3,12 +3,10 @@ package com.andy.recallify.identity.api;
 import java.time.LocalDate;
 
 public interface IdentityUserLookup {
-    Long requireIdByEmail(String email);
-
-    boolean isSessionVersionCurrent(String email, long sessionVersion);
+    boolean isSessionVersionCurrent(Long userId, long sessionVersion);
 
     /** Atomically counts one generation against {@code month}; false if the user is at {@code limit}. */
-    boolean tryConsumeGeneration(String email, LocalDate month, int limit);
+    boolean tryConsumeGeneration(Long userId, LocalDate month, int limit);
 
-    int generationsUsed(String email, LocalDate month);
+    int generationsUsed(Long userId, LocalDate month);
 }

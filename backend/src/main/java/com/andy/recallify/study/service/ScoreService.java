@@ -4,7 +4,6 @@ import com.andy.recallify.study.api.ScoreApi;
 import com.andy.recallify.study.api.ScoreEntry;
 import com.andy.recallify.study.model.McqScore;
 import com.andy.recallify.study.repository.ScoreRepository;
-import com.andy.recallify.identity.api.IdentityUserLookup;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
@@ -14,17 +13,13 @@ import java.util.List;
 @Service
 public class ScoreService implements ScoreApi {
     private final ScoreRepository scoreRepository;
-    private final IdentityUserLookup identityUserLookup;
 
-    public ScoreService(ScoreRepository scoreRepository, IdentityUserLookup identityUserLookup) {
+    public ScoreService(ScoreRepository scoreRepository) {
         this.scoreRepository = scoreRepository;
-        this.identityUserLookup = identityUserLookup;
     }
 
     @Override
-    public void record(Long setId, String email, int score) {
-        Long userId = identityUserLookup.requireIdByEmail(email);
-
+    public void record(Long setId, Long userId, int score) {
         McqScore entry = new McqScore();
         entry.setSetId(setId);
         entry.setUserId(userId);
@@ -35,8 +30,8 @@ public class ScoreService implements ScoreApi {
     }
 
     @Override
-    public List<ScoreEntry> scores(Long setId) {
-        return scoreRepository.findAllBySetId(setId).stream()
+    public List<ScoreEntry> scores(Long setId, Long userId) {
+        return scoreRepository.findAllBySetIdAndUserId(setId, userId).stream()
                 .map(s -> new ScoreEntry(s.getScore(), s.getTakenAt()))
                 .toList();
     }

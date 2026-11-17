@@ -17,8 +17,8 @@ class JwtUtilTest {
 
     @Test
     void accessAndRefreshTokensCannotBeUsedInterchangeably() {
-        String accessToken = jwtUtil.generateAccessToken("user@example.com", 4);
-        String refreshToken = jwtUtil.generateRefreshToken("user@example.com");
+        String accessToken = jwtUtil.generateAccessToken(42L, 4);
+        String refreshToken = jwtUtil.generateRefreshToken(42L);
 
         assertThat(jwtUtil.isAccessToken(accessToken)).isTrue();
         assertThat(jwtUtil.isRefreshToken(accessToken)).isFalse();

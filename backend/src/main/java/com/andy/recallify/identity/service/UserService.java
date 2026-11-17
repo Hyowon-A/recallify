@@ -1,6 +1,9 @@
 package com.andy.recallify.identity.service;
 
 import com.andy.recallify.identity.dto.UpdateUserRequest;
+import com.andy.recallify.shared.error.NotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.andy.recallify.identity.model.PasswordResetCode;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.PasswordResetCodeRepository;
@@ -56,9 +59,10 @@ public class UserService {
 
     public User addNewUser(User user) {
         requireValidPassword(user.getPassword());
-        Optional<User> userOptional = userRepository.findByEmail(user.getEmail());
-        if (userOptional.isPresent()) {
-            throw new IllegalArgumentException("Email already in use");
+        user.setEmail(normalizeEmail(user.getEmail()));
+        user.setName(user.getName().trim());
+        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
         }
         user.setPassword(hashPassword(user.getPassword()));
         userRepository.save(user);
@@ -66,16 +70,9 @@ public class UserService {
     }
 
     public User login(String email, String password) {
-        Optional<User> userOptional = userRepository.findByEmail(email);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            if (!matches(password, user.getPassword())) {
-                throw new IllegalArgumentException("Incorrect email or password");
-            }
-            return user;
-        } else {
-            throw new IllegalArgumentException("Incorrect email or password");
-        }
+        return userRepository.findByEmail(normalizeEmail(email))
+                .filter(user -> password != null && matches(password, user.getPassword()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Incorrect email or password"));
     }
 
     public User loginWithGoogle(String email, String name) {
@@ -96,11 +93,11 @@ public class UserService {
     }
 
     @Transactional
-    public User updateUser(String email, UpdateUserRequest request) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public User updateUser(Long userId, UpdateUserRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
-        String newEmail = request.email() == null ? "" : request.email().trim();
+        String newEmail = normalizeEmail(request.email());
         if (!newEmail.isEmpty() && !newEmail.equals(user.getEmail())) {
             throw new IllegalArgumentException("Email changes are not allowed.");
         }
@@ -229,24 +226,24 @@ public class UserService {
     }
 
     @Transactional
-    public void saveRefreshToken(String email, String refreshToken) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void saveRefreshToken(Long userId, String refreshToken) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
         user.setRefreshToken(refreshToken);
         userRepository.save(user);
     }
 
-    public Long sessionVersionForRefreshToken(String email, String token) {
-        return userRepository.findByEmail(email)
+    public Long sessionVersionForRefreshToken(Long userId, String token) {
+        return userRepository.findById(userId)
                 .filter(user -> token != null && token.equals(user.getRefreshToken()))
                 .map(User::getSessionVersion)
                 .orElse(null);
     }
 
     @Transactional
-    public void invalidateRefreshToken(String email) {
-        userRepository.findByEmail(email).ifPresent(u -> {
+    public void invalidateRefreshToken(Long userId) {
+        userRepository.findById(userId).ifPresent(u -> {
             u.setRefreshToken(null);
             userRepository.save(u);
         });

@@ -16,26 +16,19 @@ public class IdentityUserLookupService implements IdentityUserLookup {
     }
 
     @Override
-    public Long requireIdByEmail(String email) {
-        return userRepository.findByEmail(email)
-                .map(User::getId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-    }
-
-    @Override
-    public boolean isSessionVersionCurrent(String email, long sessionVersion) {
-        return userRepository.findByEmail(email)
+    public boolean isSessionVersionCurrent(Long userId, long sessionVersion) {
+        return userRepository.findById(userId)
                 .map(user -> user.getSessionVersion() == sessionVersion)
                 .orElse(false);
     }
 
     @Override
-    public boolean tryConsumeGeneration(String email, LocalDate month, int limit) {
-        return userRepository.consumeGeneration(email, month, limit) == 1;
+    public boolean tryConsumeGeneration(Long userId, LocalDate month, int limit) {
+        return userRepository.consumeGeneration(userId, month, limit) == 1;
     }
 
     @Override
-    public int generationsUsed(String email, LocalDate month) {
-        return userRepository.generationsUsed(email, month).orElse(0);
+    public int generationsUsed(Long userId, LocalDate month) {
+        return userRepository.generationsUsed(userId, month).orElse(0);
     }
 }

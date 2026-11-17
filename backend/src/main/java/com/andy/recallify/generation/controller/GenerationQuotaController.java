@@ -19,7 +19,7 @@ public class GenerationQuotaController {
     }
 
     @GetMapping("/requestsRemaining")
-    public ResponseEntity<?> requestsRemaining(@AuthenticationPrincipal String email) {
-        return ResponseEntity.ok(Map.of("remaining", requestLimiter.remaining(email), "limit", GeminiRequestLimiter.MONTHLY_LIMIT));
+    public ResponseEntity<?> requestsRemaining(@AuthenticationPrincipal Long userId) {
+        return ResponseEntity.ok(Map.of("remaining", requestLimiter.remaining(userId), "limit", GeminiRequestLimiter.MONTHLY_LIMIT));
     }
 }

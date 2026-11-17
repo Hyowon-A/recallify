@@ -44,15 +44,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid access token");
                     return;
                 }
-                String email = jwtUtil.extractEmail(token);
+                Long userId = jwtUtil.extractUserId(token);
                 Long sessionVersion = jwtUtil.extractSessionVersion(token);
-                if (sessionVersion == null || !identityUserLookup.isSessionVersionCurrent(email, sessionVersion)) {
+                if (sessionVersion == null || !identityUserLookup.isSessionVersionCurrent(userId, sessionVersion)) {
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Expired session");
                     return;
                 }
 
                 UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(email, null, Collections.emptyList());
+                        new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
 
                 SecurityContextHolder.getContext().setAuthentication(authToken);
 

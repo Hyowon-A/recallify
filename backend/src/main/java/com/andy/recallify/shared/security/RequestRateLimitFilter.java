@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UrlPathHelper;
 
@@ -39,15 +41,15 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
         if (retryAfter == 0 && bucket.equals("generation")) {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication != null && authentication.isAuthenticated()
-                    && authentication.getPrincipal() instanceof String account) {
+                    && authentication.getPrincipal() instanceof Long account) {
                 retryAfter = rateLimiter.hit("generation-account:" + account, GENERATION_ACCOUNT_LIMIT);
             }
         }
         if (retryAfter > 0) {
             response.setStatus(429);
-            response.setContentType("application/json");
+            response.setContentType("application/problem+json");
             response.setHeader("Retry-After", Long.toString(retryAfter));
-            objectMapper.writeValue(response.getOutputStream(), Map.of("error", "Too many requests. Please try again later."));
+            objectMapper.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."));
             return;
         }
         chain.doFilter(request, response);

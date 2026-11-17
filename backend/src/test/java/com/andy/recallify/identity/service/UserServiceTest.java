@@ -1,5 +1,6 @@
 package com.andy.recallify.identity.service;
 
+import org.springframework.web.server.ResponseStatusException;
 import com.andy.recallify.identity.dto.UpdateUserRequest;
 import com.andy.recallify.identity.model.PasswordResetCode;
 import com.andy.recallify.identity.model.User;
@@ -100,8 +101,9 @@ class UserServiceTest {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(newUser()));
 
         assertThatThrownBy(() -> userService.addNewUser(user))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Email already in use");
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("409")
+                .hasMessageContaining("Email already in use");
         verify(userRepository, never()).save(any());
     }
 
@@ -122,18 +124,37 @@ class UserServiceTest {
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.login(user.getEmail(), "WrongHorse9"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Incorrect email or password");
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("401").hasMessageContaining("Incorrect email or password");
         assertThatThrownBy(() -> userService.login("missing@example.com", "CorrectHorse9"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("Incorrect email or password");
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("401");
+        assertThatThrownBy(() -> userService.login(user.getEmail(), null))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("401");
+    }
+
+    @Test
+    void emailIsTrimmedAndLowercasedAtSignupAndLogin() {
+        User signup = new User();
+        signup.setName(" Andy ");
+        signup.setEmail("  Andy@Example.COM ");
+        signup.setPassword("CorrectHorse9");
+        when(userRepository.findByEmail("andy@example.com")).thenReturn(Optional.empty());
+        when(userRepository.save(signup)).thenReturn(signup);
+
+        User saved = userService.addNewUser(signup);
+
+        assertThat(saved.getEmail()).isEqualTo("andy@example.com");
+        assertThat(saved.getName()).isEqualTo("Andy");
+        when(userRepository.findByEmail("andy@example.com")).thenReturn(Optional.of(saved));
+        assertThat(userService.login(" ANDY@example.com ", "CorrectHorse9")).isSameAs(saved);
     }
 
     @Test
     void updateUserRejectsEmailChanges() {
         User user = newUser();
         user.setRefreshToken("old-refresh-token");
-        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> userService.updateUser("user@example.com",
+        assertThatThrownBy(() -> userService.updateUser(1L,
                 new UpdateUserRequest(" New Name ", " new@example.com ", "CorrectHorse9", null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Email changes are not allowed.");
 
@@ -145,8 +166,8 @@ class UserServiceTest {
 
     @Test
     void updateUserRejectsUnknownUser() {
-        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> userService.updateUser("missing@example.com",
+        when(userRepository.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> userService.updateUser(1L,
                 new UpdateUserRequest("Name", null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
     }
@@ -156,19 +177,19 @@ class UserServiceTest {
         User user = newUser();
         user.setPassword(UserService.hashPassword("CorrectHorse9"));
         user.setRefreshToken("old-refresh-token");
-        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> userService.updateUser("user@example.com",
+        assertThatThrownBy(() -> userService.updateUser(1L,
                 new UpdateUserRequest(null, null, null, "NewCorrect9")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Current password");
-        assertThatThrownBy(() -> userService.updateUser("user@example.com",
+        assertThatThrownBy(() -> userService.updateUser(1L,
                 new UpdateUserRequest(null, null, "WrongHorse9", "NewCorrect9")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Incorrect current password.");
-        assertThatThrownBy(() -> userService.updateUser("user@example.com",
+        assertThatThrownBy(() -> userService.updateUser(1L,
                 new UpdateUserRequest(null, null, "CorrectHorse9", "lowercase123")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("one capital letter");
 
-        userService.updateUser("user@example.com",
+        userService.updateUser(1L,
                 new UpdateUserRequest(null, null, "CorrectHorse9", "NewCorrect9"));
         assertThat(UserService.matches("NewCorrect9", user.getPassword())).isTrue();
         assertThat(user.getRefreshToken()).isNull();
@@ -246,7 +267,7 @@ class UserServiceTest {
         assertThat(UserService.matches("NewCorrect9", user.getPassword())).isTrue();
         assertThat(user.getRefreshToken()).isNull();
         assertThat(user.getSessionVersion()).isEqualTo(1);
-        assertThat(userService.sessionVersionForRefreshToken(user.getEmail(), "old-refresh-token")).isNull();
+        assertThat(userService.sessionVersionForRefreshToken(1L, "old-refresh-token")).isNull();
         assertThat(code.isUsed()).isTrue();
     }
 
@@ -280,23 +301,23 @@ class UserServiceTest {
     @Test
     void saveAndValidateRefreshToken() {
         User user = newUser();
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
 
-        userService.saveRefreshToken(user.getEmail(), "refresh-token");
+        userService.saveRefreshToken(1L, "refresh-token");
 
-        assertThat(userService.sessionVersionForRefreshToken(user.getEmail(), "refresh-token")).isZero();
-        assertThat(userService.sessionVersionForRefreshToken(user.getEmail(), "other-token")).isNull();
+        assertThat(userService.sessionVersionForRefreshToken(1L, "refresh-token")).isZero();
+        assertThat(userService.sessionVersionForRefreshToken(1L, "other-token")).isNull();
     }
 
     @Test
     void refreshTokenOperationsHandleUnknownUsers() {
-        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.saveRefreshToken("missing@example.com", "token"))
+        assertThatThrownBy(() -> userService.saveRefreshToken(1L, "token"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("User not found");
-        assertThat(userService.sessionVersionForRefreshToken("missing@example.com", "token")).isNull();
-        userService.invalidateRefreshToken("missing@example.com");
+        assertThat(userService.sessionVersionForRefreshToken(1L, "token")).isNull();
+        userService.invalidateRefreshToken(1L);
         verify(userRepository, never()).save(any());
     }
 
@@ -304,9 +325,9 @@ class UserServiceTest {
     void invalidateRefreshTokenClearsAndSavesExistingUser() {
         User user = newUser();
         user.setRefreshToken("refresh-token");
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        userService.invalidateRefreshToken(user.getEmail());
+        userService.invalidateRefreshToken(1L);
 
         assertThat(user.getRefreshToken()).isNull();
         verify(userRepository).save(user);

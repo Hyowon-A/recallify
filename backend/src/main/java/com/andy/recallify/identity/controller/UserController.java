@@ -1,27 +1,30 @@
 package com.andy.recallify.identity.controller;
 
-import com.andy.recallify.identity.service.UserService;
 import com.andy.recallify.identity.dto.LoginRequest;
 import com.andy.recallify.identity.dto.RegisterRequest;
 import com.andy.recallify.identity.dto.ResetPasswordRequest;
 import com.andy.recallify.identity.dto.UpdateUserRequest;
 import com.andy.recallify.identity.dto.VerifyResetCodeRequest;
 import com.andy.recallify.identity.model.User;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import com.andy.recallify.identity.service.UserService;
 import com.andy.recallify.shared.security.JwtUtil;
 import com.andy.recallify.shared.security.RequestRateLimiter;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.oauth2.jwt.BadJwtException;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtException;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
 import java.util.Map;
@@ -49,120 +52,60 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> addNewUser(@RequestBody RegisterRequest request) {
-        try {
-            User user = new User();
-            user.setName(request.name());
-            user.setEmail(request.email());
-            user.setPassword(request.password());
-            User registered = userService.addNewUser(user);
-            String accessToken = jwtUtil.generateAccessToken(registered.getEmail(), registered.getSessionVersion());
-            String refreshToken = jwtUtil.generateRefreshToken(registered.getEmail());
-            userService.saveRefreshToken(registered.getEmail(), refreshToken);
-
-            return ResponseEntity.ok().body(Map.of(
-                    "accessToken", accessToken,
-                    "refreshToken", refreshToken,
-                    "name", registered.getName(),
-                    "email", registered.getEmail()
-            ));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-                    Map.of("error", e.getMessage())
-            );
-        }
+    public Map<String, String> addNewUser(@Valid @RequestBody RegisterRequest request) {
+        User user = new User();
+        user.setName(request.name());
+        user.setEmail(request.email());
+        user.setPassword(request.password());
+        return session(userService.addNewUser(user));
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         String account = request.getEmail() == null ? "unknown" : request.getEmail().trim().toLowerCase(Locale.ROOT);
         long retryAfter = rateLimiter.hit("login-account:" + account, 10);
-        if (retryAfter > 0) return rateLimited(retryAfter);
-        try {
-            User user = userService.login(request.getEmail(), request.getPassword());
-
-            String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
-            String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
-            userService.saveRefreshToken(user.getEmail(), refreshToken);
-
-            return ResponseEntity.ok().body(Map.of(
-                    "accessToken", accessToken,
-                    "refreshToken", refreshToken,
-                    "name", user.getName(),
-                    "email", user.getEmail()
-            ));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-                    Map.of("error", e.getMessage())
-            );
+        if (retryAfter > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", Long.toString(retryAfter))
+                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."));
         }
-    }
-
-    private ResponseEntity<?> rateLimited(long retryAfter) {
-        return ResponseEntity.status(429).header("Retry-After", Long.toString(retryAfter))
-                .body(Map.of("error", "Too many requests. Please try again later."));
+        return ResponseEntity.ok(session(userService.login(request.getEmail(), request.getPassword())));
     }
 
     @PostMapping("/google")
-    public ResponseEntity<?> loginWithGoogle(@RequestBody Map<String, String> request) {
-        try {
-            if (googleClientId == null || googleClientId.isBlank()) {
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "Google sign-in is not configured"));
-            }
-            String credential = request.get("credential");
-            if (credential == null || credential.isBlank()) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
-            }
-            Jwt googleToken = googleJwtDecoder.decode(credential);
-            String issuer = googleToken.getIssuer().toString();
-            String googleEmail = googleToken.getClaimAsString("email");
-            String hostedDomain = googleToken.getClaimAsString("hd");
-            if (!googleToken.getAudience().contains(googleClientId)
-                    || !("https://accounts.google.com".equals(issuer) || "accounts.google.com".equals(issuer))
-                    || !Boolean.TRUE.equals(googleToken.getClaim("email_verified"))
-                    || googleEmail == null
-                    || !(googleEmail.toLowerCase().endsWith("@gmail.com") || hostedDomain != null)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
-            }
-            User user = userService.loginWithGoogle(googleEmail, googleToken.getClaimAsString("name"));
-            String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
-            String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
-            userService.saveRefreshToken(user.getEmail(), refreshToken);
-            return ResponseEntity.ok(Map.of("accessToken", accessToken, "refreshToken", refreshToken,
-                    "name", user.getName(), "email", user.getEmail()));
-        } catch (BadJwtException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid Google credential"));
-        } catch (JwtException e) { // e.g. Google's key endpoint unreachable
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "Google sign-in is temporarily unavailable"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Google sign-in failed"));
+    public Map<String, String> loginWithGoogle(@RequestBody Map<String, String> request) {
+        if (googleClientId == null || googleClientId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google sign-in is not configured");
         }
+        String credential = request.get("credential");
+        if (credential == null || credential.isBlank()) throw invalidGoogleCredential();
+        Jwt googleToken;
+        try {
+            googleToken = googleJwtDecoder.decode(credential);
+        } catch (BadJwtException e) {
+            throw invalidGoogleCredential();
+        } catch (JwtException e) { // e.g. Google's key endpoint unreachable
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google sign-in is temporarily unavailable");
+        }
+        String issuer = googleToken.getIssuer().toString();
+        String googleEmail = googleToken.getClaimAsString("email");
+        String hostedDomain = googleToken.getClaimAsString("hd");
+        if (!googleToken.getAudience().contains(googleClientId)
+                || !("https://accounts.google.com".equals(issuer) || "accounts.google.com".equals(issuer))
+                || !Boolean.TRUE.equals(googleToken.getClaim("email_verified"))
+                || googleEmail == null
+                || !(googleEmail.toLowerCase().endsWith("@gmail.com") || hostedDomain != null)) {
+            throw invalidGoogleCredential();
+        }
+        return session(userService.loginWithGoogle(googleEmail, googleToken.getClaimAsString("name")));
     }
 
+    private static ResponseStatusException invalidGoogleCredential() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid Google credential");
+    }
 
     @PutMapping("/edit")
-    public ResponseEntity<?> updateUser(
-            @RequestBody UpdateUserRequest updateUserRequest,
-            @AuthenticationPrincipal String email
-    ) {
-        try {
-            User updatedUser = userService.updateUser(email, updateUserRequest);
-
-            String updatedAccessToken = jwtUtil.generateAccessToken(updatedUser.getEmail(), updatedUser.getSessionVersion());
-            String updatedRefreshToken = jwtUtil.generateRefreshToken(updatedUser.getEmail());
-            userService.saveRefreshToken(updatedUser.getEmail(), updatedRefreshToken);
-
-            return ResponseEntity.ok(Map.of(
-                    "accessToken", updatedAccessToken,
-                    "refreshToken", updatedRefreshToken,
-                    "name", updatedUser.getName(),
-                    "email", updatedUser.getEmail()
-            ));
-        } catch (Exception e) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
-        }
+    public Map<String, String> updateUser(@RequestBody UpdateUserRequest request, @AuthenticationPrincipal Long userId) {
+        return session(userService.updateUser(userId, request));
     }
 
     @PostMapping("/sendResetCode")
@@ -186,61 +129,59 @@ public class UserController {
             // Use the same response for unknown accounts, wrong codes and rate limits.
             log.error("Password reset code verification failed", e);
         }
-        return invalidResetCode();
+        throw invalidResetCode();
     }
 
     @PutMapping("/resetPassword")
-    public ResponseEntity<?> resetPassword(
-            @RequestBody ResetPasswordRequest resetPasswordRequest, HttpServletRequest request) {
+    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest body, HttpServletRequest request) {
         try {
-            if (userService.resetPassword(
-                    resetPasswordRequest.email(),
-                    resetPasswordRequest.code(),
-                    resetPasswordRequest.newPassword(), request.getRemoteAddr())) {
+            if (userService.resetPassword(body.email(), body.code(), body.newPassword(), request.getRemoteAddr())) {
                 return ResponseEntity.ok().build();
             }
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            throw e; // password policy message
         } catch (Exception e) {
             // Do not reveal whether the account or code exists.
             log.error("Password reset failed", e);
         }
-        return invalidResetCode();
+        throw invalidResetCode();
     }
 
-    private ResponseEntity<?> invalidResetCode() {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Invalid or expired code"));
+    private static ResponseStatusException invalidResetCode() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired code");
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<?> refreshToken(@RequestBody Map<String, String> payload) {
+    public Map<String, String> refreshToken(@RequestBody Map<String, String> payload) {
         try {
             String refreshToken = payload.get("refreshToken");
-            if (!jwtUtil.isRefreshToken(refreshToken)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid refresh token"));
+            if (jwtUtil.isRefreshToken(refreshToken)) {
+                Long userId = jwtUtil.extractUserId(refreshToken);
+                Long sessionVersion = userService.sessionVersionForRefreshToken(userId, refreshToken);
+                if (sessionVersion != null) {
+                    return Map.of("accessToken", jwtUtil.generateAccessToken(userId, sessionVersion));
+                }
             }
-            String email = jwtUtil.extractEmail(refreshToken);
-
-            Long sessionVersion = userService.sessionVersionForRefreshToken(email, refreshToken);
-            if (sessionVersion == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid refresh token"));
-            }
-
-            String newAccessToken = jwtUtil.generateAccessToken(email, sessionVersion);
-            return ResponseEntity.ok(Map.of("accessToken", newAccessToken));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Token refresh failed"));
+        } catch (RuntimeException e) {
+            log.debug("Token refresh failed", e);
         }
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(@AuthenticationPrincipal String email) {
-        try {
-            userService.invalidateRefreshToken(email);
+    public Map<String, String> logout(@AuthenticationPrincipal Long userId) {
+        userService.invalidateRefreshToken(userId);
+        return Map.of("message", "Logged out successfully");
+    }
 
-            return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
-        }
+    /** Issues a fresh access and refresh token pair and stores the refresh token. */
+    private Map<String, String> session(User user) {
+        String refreshToken = jwtUtil.generateRefreshToken(user.getId());
+        userService.saveRefreshToken(user.getId(), refreshToken);
+        return Map.of(
+                "accessToken", jwtUtil.generateAccessToken(user.getId(), user.getSessionVersion()),
+                "refreshToken", refreshToken,
+                "name", user.getName(),
+                "email", user.getEmail());
     }
 }
