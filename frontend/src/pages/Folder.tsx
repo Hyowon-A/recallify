@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
-import { errorMessage, isAbortError } from "../error";
+import { errorMessage, isAbortError, responseError } from "../error";
 
 type FolderState = {
   id: string;
@@ -116,27 +116,12 @@ export default function Folder() {
           const ownFolderRes = await fetchWithAuth(`${API_BASE_URL}/folder/my`, {
             signal: ctl.signal,
           });
-          if (!ownFolderRes.ok) throw new Error(await ownFolderRes.text());
+          if (!ownFolderRes.ok) throw new Error(await responseError(ownFolderRes));
 
           const ownFolders: ApiFolder[] = await ownFolderRes.json();
-          let matchedFolder = ownFolders.find(
+          const matchedFolder = ownFolders.find(
             (candidate) => candidate.publicId === folderPublicId,
           );
-
-          if (!matchedFolder) {
-            const publicFolderRes = await fetchWithAuth(
-              `${API_BASE_URL}/folder/public`,
-              {
-                signal: ctl.signal,
-              },
-            );
-            if (!publicFolderRes.ok) throw new Error(await publicFolderRes.text());
-
-            const publicFolders: ApiFolder[] = await publicFolderRes.json();
-            matchedFolder = publicFolders.find(
-              (candidate) => candidate.publicId === folderPublicId,
-            );
-          }
 
           if (!matchedFolder) {
             throw new Error("Failed to resolve folder.");
@@ -152,7 +137,7 @@ export default function Folder() {
             signal: ctl.signal,
           },
         );
-        if (!res.ok) throw new Error(await res.text());
+        if (!res.ok) throw new Error(await responseError(res));
 
         const all: ApiDeck[] = await res.json();
 
@@ -198,7 +183,7 @@ export default function Folder() {
           method: "DELETE",
         },
       );
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) throw new Error(await responseError(res));
 
       nav("/dashboard");
     } catch (e: unknown) {
