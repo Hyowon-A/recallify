@@ -99,7 +99,7 @@ class RequestRateLimitSecurityIT {
     @Test
     void aiGenerationIsLimitedForAuthenticatedAccount() throws Exception {
         String token = tokenFor("ai-limit@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyLong())).thenReturn("[]");
         String body = "{\"text\":\"notes\",\"count\":1,\"level\":\"easy\"}";
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/ai/generateMcqs").with(ip("192.0.2.11"))
@@ -112,13 +112,13 @@ class RequestRateLimitSecurityIT {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isTooManyRequests());
-        verify(geminiService, times(5)).generateMcqs(anyString(), anyLong(), anyString(), anyString());
+        verify(geminiService, times(5)).generateMcqs(anyString(), anyLong(), anyString(), anyLong());
     }
 
     @Test
     void aiGenerationIsLimitedPerAccountAcrossIps() throws Exception {
         String token = tokenFor("ai-account-limit@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyLong())).thenReturn("[]");
         String body = "{\"text\":\"notes\",\"count\":1,\"level\":\"easy\"}";
         for (int i = 0; i < 10; i++) {
             mockMvc.perform(post("/ai/generateMcqs").with(ip("203.0.113." + (i + 1)))
@@ -135,7 +135,7 @@ class RequestRateLimitSecurityIT {
     @Test
     void loginsDoNotSpendTheGenerationBudget() throws Exception {
         String token = tokenFor("shared-ip@example.com");
-        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyString())).thenReturn("[]");
+        when(geminiService.generateMcqs(anyString(), anyLong(), anyString(), anyLong())).thenReturn("[]");
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/api/user/login").with(ip("192.0.2.15"))
                             .contentType(MediaType.APPLICATION_JSON).content(loginBody("shared" + i + "@example.com")))
@@ -237,7 +237,7 @@ class RequestRateLimitSecurityIT {
         user.setName("Rate Limit Test");
         user.setPassword("unused");
         user = userRepository.saveAndFlush(user);
-        return jwtUtil.generateAccessToken(user.getEmail(), user.getSessionVersion());
+        return jwtUtil.generateAccessToken(user.getId(), user.getSessionVersion());
     }
 
     private RequestPostProcessor ip(String address) {

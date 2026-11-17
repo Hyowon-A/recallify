@@ -24,23 +24,23 @@ public class GeminiRequestLimiter {
     }
 
     /** Charges one unit; the unit is never given back, even if the generation fails. */
-    public void recordRequest(String email) {
+    public void recordRequest(Long userId) {
         if (!enabled) throw new GenerationDisabledException();
-        if (!users.tryConsumeGeneration(requireEmail(email), currentMonth(), MONTHLY_LIMIT)) {
+        if (!users.tryConsumeGeneration(requireUser(userId), currentMonth(), MONTHLY_LIMIT)) {
             throw new GeminiRequestLimitExceededException();
         }
     }
 
-    public int remaining(String email) {
-        return Math.max(0, MONTHLY_LIMIT - users.generationsUsed(requireEmail(email), currentMonth()));
+    public int remaining(Long userId) {
+        return Math.max(0, MONTHLY_LIMIT - users.generationsUsed(requireUser(userId), currentMonth()));
     }
 
     private static LocalDate currentMonth() {
         return LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
     }
 
-    private static String requireEmail(String email) {
-        if (email == null || email.isBlank()) throw new IllegalArgumentException("Authenticated user is required.");
-        return email;
+    private static Long requireUser(Long userId) {
+        if (userId == null) throw new IllegalArgumentException("Authenticated user is required.");
+        return userId;
     }
 }

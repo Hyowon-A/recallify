@@ -35,18 +35,18 @@ class GeminiRequestLimiterIT {
     @Autowired private IdentityUserLookup users;
     @Autowired private UserRepository userRepository;
 
-    private String newUser(String email) {
+    private Long newUser(String email) {
         User user = new User();
         user.setEmail(email);
         user.setName("Test");
         user.setPassword("password");
         userRepository.save(user);
-        return email;
+        return user.getId();
     }
 
     @Test
     void chargesOneUnitPerRequestAndStopsAtTheLimit() {
-        String email = newUser("serial@example.com");
+        Long email = newUser("serial@example.com");
         for (int i = 0; i < LIMIT; i++) limiter.recordRequest(email);
 
         assertThat(limiter.remaining(email)).isZero();
@@ -56,7 +56,7 @@ class GeminiRequestLimiterIT {
 
     @Test
     void killSwitchRejectsWithoutChargingAndResumesWhenReEnabled() {
-        String email = newUser("kill@example.com");
+        Long email = newUser("kill@example.com");
         ReflectionTestUtils.setField(limiter, "enabled", false);
         try {
             assertThatThrownBy(() -> limiter.recordRequest(email)).isInstanceOf(GenerationDisabledException.class);
@@ -70,7 +70,7 @@ class GeminiRequestLimiterIT {
 
     @Test
     void newMonthRestartsTheCount() {
-        String email = newUser("rollover@example.com");
+        Long email = newUser("rollover@example.com");
         LocalDate lastMonth = LocalDate.now().withDayOfMonth(1).minusMonths(1);
         for (int i = 0; i < LIMIT; i++) assertThat(users.tryConsumeGeneration(email, lastMonth, LIMIT)).isTrue();
         assertThat(users.tryConsumeGeneration(email, lastMonth, LIMIT)).isFalse();
@@ -81,7 +81,7 @@ class GeminiRequestLimiterIT {
 
     @Test
     void concurrentRequestsNeverExceedTheLimit() throws Exception {
-        String email = newUser("race@example.com");
+        Long email = newUser("race@example.com");
         int attempts = LIMIT + 20;
         var pool = Executors.newFixedThreadPool(16);
         var allowed = new AtomicInteger();

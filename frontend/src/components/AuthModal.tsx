@@ -90,7 +90,7 @@ export default function AuthModal({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFormError(data?.error || t("auth.googleError"));
+        setFormError(data?.detail || t("auth.googleError"));
         return;
       }
       localStorage.setItem("token", data.accessToken);
@@ -225,17 +225,17 @@ export default function AuthModal({
         // Map server errors to fields
         if (mode === "signup") {
           // common patterns: 409 conflict or backend message includes 'exists'
-          if (res.status === 409 || /already|exists/i.test(data?.error || "")) {
+          if (res.status === 409 || /already|exists/i.test(data?.detail || "")) {
             setEmailError("This email is already registered.");
           } else {
-            setFormError(data?.error || "Sign up failed. Please try again.");
+            setFormError(data?.detail || "Sign up failed. Please try again.");
           }
         } else {
           // login
-          if (res.status === 401 || /invalid|wrong/i.test(data?.error || "")) {
+          if (res.status === 401 || /invalid|wrong/i.test(data?.detail || "")) {
             setPwError("Incorrect email or password.");
           } else {
-            setFormError(data?.error || "Log in failed. Please try again.");
+            setFormError(data?.detail || "Log in failed. Please try again.");
           }
         }
         return;
@@ -280,7 +280,7 @@ export default function AuthModal({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setForgotError(data?.error || "Failed to send reset email. Please try again.");
+        setForgotError(data?.detail || "Failed to send reset email. Please try again.");
         return;
       }
 
@@ -313,7 +313,7 @@ export default function AuthModal({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setForgotError(data?.error);
+        setForgotError(data?.detail);
         return;
       }
       setForgotStatus("verified");
@@ -358,7 +358,7 @@ export default function AuthModal({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setForgotError(data?.error || "Could not reset password.");
+        setForgotError(data?.detail || "Could not reset password.");
         return;
       }
 

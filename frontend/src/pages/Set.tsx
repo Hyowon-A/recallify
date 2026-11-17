@@ -15,7 +15,7 @@ import {
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
-import { errorMessage, isAbortError } from "../error";
+import { errorMessage, isAbortError, responseError } from "../error";
 
 type SetType = "MCQ" | "FLASHCARD";
 
@@ -173,7 +173,7 @@ export default function Set() {
         console.error("Set deletion failed", {
           setId,
           status: res.status,
-          response: await res.text(),
+          response: await responseError(res),
         });
         return;
       }
@@ -195,7 +195,7 @@ export default function Set() {
         const res = await fetchWithAuth(`${API_BASE_URL}/set/meta/${setId}`, {
           signal: ctl.signal,
         });
-        if (!res.ok) throw new Error(await res.text());
+        if (!res.ok) throw new Error(await responseError(res));
         const data: ApiSetMeta = await res.json();
         setMeta(mapMeta(data));
       } catch (e: unknown) {
@@ -248,7 +248,7 @@ export default function Set() {
           const res = await fetchWithAuth(`${API_BASE_URL}/mcq/get/${setId}`, {
             signal: ctl.signal,
           });
-          if (!res.ok) throw new Error(await res.text());
+          if (!res.ok) throw new Error(await responseError(res));
           const data: ApiMcq[] | { mcqs: ApiMcq[] } = await res.json();
           const mcqs = Array.isArray(data) ? data : (data.mcqs ?? []);
           setQuestions(mcqs.map(mapQuestion));
@@ -261,7 +261,7 @@ export default function Set() {
               signal: ctl.signal,
             },
           );
-          if (!res.ok) throw new Error(await res.text());
+          if (!res.ok) throw new Error(await responseError(res));
           const data: ApiFlashcard[] | { cards: ApiFlashcard[] } =
             await res.json();
           const arr = Array.isArray(data) ? data : (data.cards ?? []);

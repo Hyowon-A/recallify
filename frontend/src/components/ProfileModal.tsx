@@ -132,11 +132,11 @@ export default function ProfileModal({
     // Show server validation errors beside the relevant field.
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (data?.error) {
-        if (data.error.toLowerCase().includes("password")) {
-          setCurrentPwError(data.error);
+      if (data?.detail) {
+        if (data.detail.toLowerCase().includes("password")) {
+          setCurrentPwError(data.detail);
         } else {
-          alert(data.error);
+          alert(data.detail);
         }
       } else {
         alert("Something went wrong. Please try again.");

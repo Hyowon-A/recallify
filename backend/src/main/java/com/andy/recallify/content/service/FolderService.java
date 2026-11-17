@@ -1,5 +1,7 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.shared.error.NotFoundException;
+
 import com.andy.recallify.content.dto.FolderDto;
 import com.andy.recallify.content.dto.SetDto;
 import com.andy.recallify.content.model.Folder;
@@ -8,7 +10,6 @@ import com.andy.recallify.content.repository.FlashcardRepository;
 import com.andy.recallify.content.repository.FolderRepository;
 import com.andy.recallify.content.repository.McqRepository;
 import com.andy.recallify.content.repository.SetRepository;
-import com.andy.recallify.identity.api.IdentityUserLookup;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +23,6 @@ public class FolderService {
 
     private final FolderRepository folderRepository;
     private final SetRepository setRepository;
-    private final IdentityUserLookup identityUserLookup;
     private final McqRepository mcqRepository;
     private final FlashcardRepository flashcardRepository;
     private final SetService setService;
@@ -30,26 +30,19 @@ public class FolderService {
     public FolderService(
             FolderRepository folderRepository,
             SetRepository setRepository,
-            IdentityUserLookup identityUserLookup,
             McqRepository mcqRepository,
             FlashcardRepository flashcardRepository,
             SetService setService
     ) {
         this.folderRepository = folderRepository;
         this.setRepository = setRepository;
-        this.identityUserLookup = identityUserLookup;
         this.mcqRepository = mcqRepository;
         this.flashcardRepository = flashcardRepository;
         this.setService = setService;
     }
 
-    private Long requireUserId(String email) {
-        return identityUserLookup.requireIdByEmail(email);
-    }
-
     @Transactional
-    public Long createFolder(String title, Boolean isPublic, String email) {
-        Long userId = requireUserId(email);
+    public Long createFolder(String title, Boolean isPublic, Long userId) {
 
         String normalizedTitle = validateFolderTitle(title, userId, null, "Folder title is required.");
 
@@ -62,8 +55,7 @@ public class FolderService {
     }
 
     @Transactional(readOnly = true)
-    public List<FolderDto> getMyFolders(String email) {
-        Long userId = requireUserId(email);
+    public List<FolderDto> getMyFolders(Long userId) {
 
         List<Folder> folders = folderRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
         if (folders.isEmpty()) {
@@ -110,15 +102,13 @@ public class FolderService {
     }
 
     @Transactional
-    public void editFolder(Long folderId, String title, Boolean isPublic, String email) {
+    public void editFolder(Long folderId, String title, Boolean isPublic, Long userId) {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
 
-        Long userId = requireUserId(email);
-
         Folder folder = folderRepository.findByIdAndUserId(folderId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
+                .orElseThrow(() -> new NotFoundException("Folder not found"));
 
         if (title != null) {
             String normalizedTitle = validateFolderTitle(title, userId, folder, "Folder title cannot be empty.");
@@ -131,29 +121,25 @@ public class FolderService {
     }
 
     @Transactional
-    public void deleteFolder(Long folderId, String email) {
+    public void deleteFolder(Long folderId, Long userId) {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
 
-        Long userId = requireUserId(email);
-
         int deleted = folderRepository.deleteOwnedFolder(folderId, userId);
         if (deleted == 0) {
-            throw new IllegalArgumentException("Folder not found");
+            throw new NotFoundException("Folder not found");
         }
     }
 
     @Transactional(readOnly = true)
-    public List<SetDto> getSetsInFolder(Long folderId, String email) {
+    public List<SetDto> getSetsInFolder(Long folderId, Long userId) {
         if (folderId == null) {
             throw new IllegalArgumentException("Folder id is required.");
         }
 
-        Long userId = requireUserId(email);
-
         folderRepository.findByIdAndUserId(folderId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
+                .orElseThrow(() -> new NotFoundException("Folder not found"));
         return setService.buildSetSummaries(setRepository.findAllByFolderIdAndUserId(folderId, userId), ignored -> true);
     }
 

@@ -6,7 +6,7 @@ import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { useTranslation } from "react-i18next";
-import { errorMessage, isAbortError } from "../error";
+import { errorMessage, isAbortError, responseError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { estimateNextInterval, gradesForMcqAnswer, isStudyableSrsState } from "../srs";
 
@@ -82,7 +82,7 @@ export default function LearnMCQ() {
         })
 
         if (!res.ok) {
-          const msg = await res.text();
+          const msg = await responseError(res);
           throw new Error(msg || "Failed to load deck");
         }
 
@@ -166,7 +166,7 @@ export default function LearnMCQ() {
         });
 
         if (!res.ok) {
-          console.error("Failed to store score:", await res.text());
+          console.error("Failed to store score:", await responseError(res));
         }
       } catch (err) {
         console.error("Error storing score:", err);

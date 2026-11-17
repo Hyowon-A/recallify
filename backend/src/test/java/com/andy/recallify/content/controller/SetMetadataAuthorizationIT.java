@@ -62,8 +62,8 @@ class SetMetadataAuthorizationIT {
         setRepository.saveAndFlush(privateSet);
         setRepository.saveAndFlush(publicSet);
 
-        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getEmail(), owner.getSessionVersion());
-        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getEmail(), viewer.getSessionVersion());
+        ownerToken = "Bearer " + jwtUtil.generateAccessToken(owner.getId(), owner.getSessionVersion());
+        viewerToken = "Bearer " + jwtUtil.generateAccessToken(viewer.getId(), viewer.getSessionVersion());
         privateSetId = privateSet.getId();
         publicSetId = publicSet.getId();
         privateSetPublicId = privateSet.getPublicId().toString();
@@ -85,11 +85,11 @@ class SetMetadataAuthorizationIT {
 
         mockMvc.perform(get("/api/set/meta/{id}", privateSetId).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound())
-                .andExpect(content().string(""));
+                .andExpect(jsonPath("$.detail").value("Set not found"));
 
         mockMvc.perform(get("/api/set/meta/{id}", privateSetPublicId).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound())
-                .andExpect(content().string(""));
+                .andExpect(jsonPath("$.detail").value("Set not found"));
 
         mockMvc.perform(get("/api/set/meta/{id}", publicSetId).header("Authorization", viewerToken))
                 .andExpect(status().isOk())
@@ -104,7 +104,7 @@ class SetMetadataAuthorizationIT {
 
         mockMvc.perform(get("/api/set/meta/{id}", Long.MAX_VALUE).header("Authorization", viewerToken))
                 .andExpect(status().isNotFound())
-                .andExpect(content().string(""));
+                .andExpect(jsonPath("$.detail").value("Set not found"));
 
         mockMvc.perform(get("/api/set/meta/{id}", publicSetId))
                 .andExpect(status().isUnauthorized());

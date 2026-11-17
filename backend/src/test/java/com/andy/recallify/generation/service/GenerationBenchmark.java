@@ -47,7 +47,7 @@ class GenerationBenchmark {
         service.parallelBatches = parallel;
         long start = System.nanoTime();
         try {
-            service.generateMcqs(text, count, "normal", "benchmark@example.com");
+            service.generateMcqs(text, count, "normal", 1L);
         } catch (Exception e) {
             System.out.println((parallel ? "concurrent" : "sequential") + " run failed: " + e.getMessage());
             return Double.NaN;

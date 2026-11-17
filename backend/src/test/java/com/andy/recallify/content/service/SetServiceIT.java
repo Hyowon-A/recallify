@@ -57,7 +57,7 @@ class SetServiceIT {
             return set.getId();
         });
 
-        setService.deleteSetById(setRepository.findById(setId).orElseThrow().getPublicId().toString(), "owner@example.com");
+        setService.deleteSetById(setRepository.findById(setId).orElseThrow().getPublicId().toString(), userRepository.findAll().get(0).getId());
 
         assertThat(setRepository.existsById(setId)).isFalse();
     }

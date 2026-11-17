@@ -1,9 +1,10 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.shared.error.NotFoundException;
+
 import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.model.Set;
 import com.andy.recallify.content.repository.SetRepository;
-import com.andy.recallify.identity.api.IdentityUserLookup;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -12,11 +13,9 @@ import java.util.UUID;
 @Service
 public class ContentSetLookupService implements ContentSetLookupApi {
     private final SetRepository setRepository;
-    private final IdentityUserLookup identityUserLookup;
 
-    public ContentSetLookupService(SetRepository setRepository, IdentityUserLookup identityUserLookup) {
+    public ContentSetLookupService(SetRepository setRepository) {
         this.setRepository = setRepository;
-        this.identityUserLookup = identityUserLookup;
     }
 
     @Override
@@ -24,7 +23,7 @@ public class ContentSetLookupService implements ContentSetLookupApi {
         return parsePublicId(publicId)
                 .flatMap(setRepository::findByPublicId)
                 .map(Set::getId)
-                .orElseThrow(() -> new IllegalArgumentException("Set not found"));
+                .orElseThrow(() -> new NotFoundException("Set not found"));
     }
 
     /** Null or malformed input is "not found", never an exception of its own. */
@@ -48,26 +47,21 @@ public class ContentSetLookupService implements ContentSetLookupApi {
     }
 
     @Override
-    public void requireOwner(Long setId, String email) {
-        if (!isOwner(findSet(setId), email)) throw new SecurityException("Forbidden");
+    public void requireOwner(Long setId, Long userId) {
+        if (!isOwner(findSet(setId), userId)) throw new SecurityException("Forbidden");
     }
 
     @Override
-    public void requireOwnerOrPublic(Long setId, String email) {
+    public void requireOwnerOrPublic(Long setId, Long userId) {
         Set set = findSet(setId);
-        if (!set.isPublic() && !isOwner(set, email)) throw new IllegalArgumentException("Set not found");
+        if (!set.isPublic() && !isOwner(set, userId)) throw new NotFoundException("Set not found");
     }
 
     private Set findSet(Long setId) {
-        return setRepository.findById(setId).orElseThrow(() -> new IllegalArgumentException("Set not found"));
+        return setRepository.findById(setId).orElseThrow(() -> new NotFoundException("Set not found"));
     }
 
-    private boolean isOwner(Set set, String email) {
-        if (email == null) return false;
-        try {
-            return set.getUserId().equals(identityUserLookup.requireIdByEmail(email));
-        } catch (IllegalArgumentException ignored) {
-            return false;
-        }
+    private boolean isOwner(Set set, Long userId) {
+        return userId != null && set.getUserId().equals(userId);
     }
 }

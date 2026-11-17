@@ -4,7 +4,7 @@ import FolderCard, { type Folder } from "../components/FolderCard";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { errorMessage, isAbortError } from "../error";
+import { errorMessage, isAbortError, responseError } from "../error";
 
 type ApiFolder = {
   id: string | number;
@@ -49,7 +49,7 @@ export default function Dashboard() {
       const res = await fetchWithAuth(`${API_BASE_URL}/folder/my`, {
         signal,
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) throw new Error(await responseError(res));
 
       const all: ApiFolder[] = await res.json();
       setFolders(all.map(mapFolder));
@@ -89,7 +89,7 @@ export default function Dashboard() {
           isPublic: false,
         }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) throw new Error(await responseError(res));
 
       setFolderTitle("");
       setIsCreateOpen(false);

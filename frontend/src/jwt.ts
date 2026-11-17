@@ -41,7 +41,8 @@ function jwtPayload(token: string): Record<string, unknown> | null {
 export function getUserFromToken(token: string): { email: string; name: string } | null {
   const p = jwtPayload(token);
   if (!p) return null;
-  const email = typeof p.sub === "string" ? p.sub : null;
+  if (typeof p.sub !== "string") return null; // sub is the user id; email and name are stored at login
+  const email = localStorage.getItem("email");
   const name  = localStorage.getItem("name");
   if (!email) return null;
   if (!name) return null;
