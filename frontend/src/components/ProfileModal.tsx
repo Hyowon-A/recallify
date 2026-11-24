@@ -3,6 +3,7 @@ import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import SetDeleteModal from "./SetDeleteModal";
 
 export default function ProfileModal({
   open,
@@ -27,6 +28,9 @@ export default function ProfileModal({
   const [newPwError, setNewPwError] = useState("");
   const [confirmPwError, setConfirmPwError] = useState("");
   const [nameError, setNameError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
@@ -169,6 +173,25 @@ export default function ProfileModal({
     alert("Profile updated");
   }
 
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/user/me`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      onLogout(); // clears local tokens; its server logout call fails harmlessly
+    } catch {
+      setDeleteError(t("profile.deleteFailed"));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function closeDeleteConfirm() {
+    setDeleteOpen(false);
+    setDeleteError("");
+  }
+
   // Revert unsaved edits and leave edit mode.
   function resetEdits() {
         // Clear password fields
@@ -290,6 +313,13 @@ export default function ProfileModal({
           >
             {(t("profile.logout"))}
           </button>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="btn-ghost !px-3 !text-red-700"
+          >
+            {t("profile.deleteAccount")}
+          </button>
 
           <div className="flex items-center gap-2">
             {editable && (
@@ -318,6 +348,14 @@ export default function ProfileModal({
           </div>
         </div>
       </div>
+      <SetDeleteModal
+        open={deleteOpen}
+        itemName={t("profile.deleteItem")}
+        description={deleteError || t("profile.deleteConfirm")}
+        loading={deleting}
+        onDelete={handleDelete}
+        onClose={closeDeleteConfirm}
+      />
     </dialog>
   );
 }

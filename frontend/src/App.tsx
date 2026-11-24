@@ -9,6 +9,7 @@ import LearnFlashcard from "./pages/LearnFlashcard";
 import Set from "./pages/Set";
 import EditMCQs from "./pages/EditMCQs";
 import EditFlashcards from "./pages/EditFlashcards";
+import Privacy from "./pages/Privacy";
 import AuthModal from "./components/AuthModal";
 import ProfileModal from "./components/ProfileModal";
 import { getUserFromToken, isTokenExpired } from "./jwt";
@@ -197,6 +198,7 @@ export default function App() {
               </Protected>
             }
           />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/create" element={<Navigate to="/dashboard" replace />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

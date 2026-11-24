@@ -6,6 +6,7 @@ const resources = {
   en: {
     common: {
       feedback: "Feedback",
+      footer: { privacy: "Privacy" },
       landing: {
         login: "Log in",
         signup: "Sign up",
@@ -75,6 +76,10 @@ const resources = {
         name: "Name",
         email: "Email",
         logout: "Log out",
+        deleteAccount: "Delete account",
+        deleteItem: "your account",
+        deleteConfirm: "Permanently delete your account and all your folders, sets and progress? This cannot be undone.",
+        deleteFailed: "Could not delete your account. Please try again.",
         cancel: "Cancel",
         edit: "Edit",
         currentPw: "Current Password",
@@ -154,6 +159,7 @@ const resources = {
   },
   ko: {
     common: {
+      footer: { privacy: "개인정보 처리방침" },
       feedback: "피드백",
       landing: {
         login: "로그인",
@@ -224,6 +230,10 @@ const resources = {
         name: "이름",
         email: "이메일",
         logout: "로그아웃",
+        deleteAccount: "계정 삭제",
+        deleteItem: "내 계정",
+        deleteConfirm: "계정과 모든 폴더, 세트, 학습 기록을 영구적으로 삭제할까요? 되돌릴 수 없습니다.",
+        deleteFailed: "계정을 삭제하지 못했습니다. 다시 시도해 주세요.",
         cancel: "취소",
         edit: "수정",
         currentPw: "현재 비밀번호",
