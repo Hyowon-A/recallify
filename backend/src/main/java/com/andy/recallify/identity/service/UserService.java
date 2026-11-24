@@ -241,6 +241,12 @@ public class UserService {
                 .orElse(null);
     }
 
+    /** Deletes the account; the schema's ON DELETE CASCADE removes folders, sets, cards, SRS rows, scores and reset codes. */
+    @Transactional
+    public void deleteUser(Long userId) {
+        userRepository.deleteById(userId);
+    }
+
     @Transactional
     public void invalidateRefreshToken(Long userId) {
         userRepository.findById(userId).ifPresent(u -> {

@@ -174,6 +174,12 @@ public class UserController {
         return Map.of("message", "Logged out successfully");
     }
 
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal Long userId) {
+        userService.deleteUser(userId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Issues a fresh access and refresh token pair and stores the refresh token. */
     private Map<String, String> session(User user) {
         String refreshToken = jwtUtil.generateRefreshToken(user.getId());

@@ -40,6 +40,7 @@ spring:
       max-request-size: 80MB
 
   lifecycle:
+    # Keep below the platform's SIGTERM->SIGKILL delay (Render default 30 s).
     timeout-per-shutdown-phase: 20s
 
 server:
@@ -63,6 +64,10 @@ management:
 logging:
   level:
     org.springframework.web: INFO
+
+# Comma-separated list of allowed browser origins.
+cors:
+  origins: ${CORS_ORIGINS:http://localhost:5173}
 
 generation:
   enabled: ${GENERATION_ENABLED:true}

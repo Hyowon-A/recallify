@@ -105,6 +105,7 @@ class AuthorizationMatrixIT {
                 // account (acts on the caller's own account)
                 route("PUT", "/api/user/edit", "/api/user/edit", "{\"name\":\"Renamed\"}", 200, 200, 401),
                 route("POST", "/api/user/logout", "/api/user/logout", null, 200, 200, 401),
+                route("DELETE", "/api/user/me", "/api/user/me", null, 204, 204, 401),
                 // utility routes the frontend does not use: any signed-in user, nobody anonymous
                 route("POST", "/ai/generateMcqs", "/ai/generateMcqs", "{\"text\":\"\",\"count\":\"1\"}", 400, 400, 401),
                 route("POST", "/ai/generateFlashcards", "/ai/generateFlashcards", "{\"text\":\"\",\"count\":\"1\"}", 400, 400, 401),

@@ -88,9 +88,9 @@ PORT=8080
 Notes (Compose overrides database settings for local development):
 
 - `server.port` defaults to `8080`.
-- PostgreSQL is configured with `sslmode=require`.
+- PostgreSQL uses `sslmode=${DB_SSLMODE}`, which defaults to `disable`. Set `DB_SSLMODE=require` in production (Neon requires TLS).
 - `spring.jpa.hibernate.ddl-auto` is `validate`. Flyway builds and updates the schema at startup from `src/main/resources/db/migration/` (`V1__baseline.sql`, then `V2__...`); never edit a migration that has been applied.
-- Multipart uploads are limited to `80MB`.
+- Multipart uploads are limited to `20MB`.
 - Health/info actuator endpoints are exposed.
 
 ## Run Locally
@@ -130,7 +130,7 @@ docker run -d --restart unless-stopped --stop-timeout 30 \
   -p 127.0.0.1:8080:8080 --env-file /secure/path/recallify.env recallify-backend
 ```
 
-Production uses an external PostgreSQL database with SSL required. Prepare the schema before starting: Hibernate validates it without creating or changing tables. The app shuts down gracefully within 20 seconds. Put an HTTPS reverse proxy in front of the container, or use the platform's own HTTPS.
+Production uses an external PostgreSQL database; set `DB_SSLMODE=require`. Prepare the schema before starting: Hibernate validates it without creating or changing tables. The app shuts down gracefully within 20 seconds. Put an HTTPS reverse proxy in front of the container, or use the platform's own HTTPS.
 
 ## Build
 
@@ -182,10 +182,7 @@ Google sign-in also needs the same Google OAuth web client ID in `GOOGLE_CLIENT_
 
 Signup, password reset, and profile password changes require at least 10 non-space characters, including one uppercase letter and one number. The backend enforces this rule.
 
-Allowed CORS origins:
-
-- `http://localhost:5173`
-- `https://recallify-fe.vercel.app`
+Allowed CORS origins come from the comma-separated `CORS_ORIGINS` env var (default `http://localhost:5173`). In production list only the deployed frontend origin.
 
 ## API Reference
 
@@ -201,6 +198,7 @@ Allowed CORS origins:
 | `PUT`  | `/api/user/resetPassword`   | Set a new password                      |
 | `POST` | `/api/user/refresh`         | Exchange refresh token for access token |
 | `POST` | `/api/user/logout`          | Invalidate refresh token                |
+| `DELETE` | `/api/user/me`            | Delete the account and all its data     |
 
 ### Folders
 
@@ -304,6 +302,6 @@ sequenceDiagram
 ## Troubleshooting
 
 - `401 Unauthorized`: log in again or refresh the access token with `/api/user/refresh`.
-- CORS failure: confirm the frontend origin is listed in `SecurityConfig`.
+- CORS failure: confirm the frontend origin is listed in `CORS_ORIGINS`.
 - Database connection failure: check `docker compose logs db`. Outside Compose, confirm `DB_*` values and that the database accepts SSL connections.
 - Empty generation result: confirm `GEMINI_API_KEY`, PDF text extraction, and generation limits in `application.yml`.
