@@ -36,8 +36,8 @@ spring:
   servlet:
     multipart:
       enabled: true
-      max-file-size: 80MB
-      max-request-size: 80MB
+      max-file-size: 20MB
+      max-request-size: 20MB
 
   lifecycle:
     # Keep below the platform's SIGTERM->SIGKILL delay (Render default 30 s).

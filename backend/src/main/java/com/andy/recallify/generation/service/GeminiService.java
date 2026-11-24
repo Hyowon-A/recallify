@@ -175,11 +175,12 @@ public class GeminiService {
     }
 
     public String generateFlashcards(String inputText, Long count, String level, Long userId) throws Exception {
+        int targetCount = normalizeTargetCount(count);
         chargeGeneration(userId);
-        return buildFlashcards(inputText, count, level);
+        return buildFlashcards(inputText, targetCount, level);
     }
 
-    private String buildFlashcards(String inputText, Long count, String level) throws Exception {
+    private String buildFlashcards(String inputText, int count, String level) throws Exception {
         String prompt = """
                 You are a flashcard generation assistant (CONCISE MODE).
 

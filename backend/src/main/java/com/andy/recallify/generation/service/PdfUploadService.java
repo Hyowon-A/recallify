@@ -10,11 +10,15 @@ import java.io.IOException;
 
 @Service
 public class PdfUploadService {
+    static final int MAX_PAGES = 50;
+    static final int MAX_CHARS = 60_000;
 
     public String extractTextFromPdf(MultipartFile file) {
         try (PDDocument document = Loader.loadPDF(file.getBytes())) {
             PDFTextStripper stripper = new PDFTextStripper();
-            return stripper.getText(document);
+            stripper.setEndPage(MAX_PAGES);
+            String text = stripper.getText(document);
+            return text.length() > MAX_CHARS ? text.substring(0, MAX_CHARS) : text;
         } catch (IOException e) {
             throw new RuntimeException("Failed to extract text from PDF", e);
         }
