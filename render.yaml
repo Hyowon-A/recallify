@@ -1,0 +1,49 @@
+# Render Blueprint for staging. Production is created by hand from the same settings.
+# Secrets use `sync: false`: Render asks for the value in the dashboard on first sync, so none live in git.
+services:
+  - type: web
+    name: recallify-staging
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    region: frankfurt # next to the Neon project (eu-central-1)
+    plan: free # staging only; production needs a paid instance so it never sleeps
+    branch: staging
+    healthCheckPath: /actuator/health/readiness
+    autoDeployTrigger: checksPass # deploy only after the GitHub checks (backend-ci) pass
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
+    envVars:
+      # Neon: use the direct (non-pooled) host so Flyway migrations run on a normal connection.
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: CORS_ORIGINS
+        value: https://recallify-staging.vercel.app
+      - key: JWT_SECRET_KEY # at least 32 random bytes; never reuse the production key
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GENERATION_ENABLED
+        value: "true"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: SPRING_MAIL_HOST
+        sync: false
+      - key: SPRING_MAIL_PORT
+        value: "587"
+      - key: SPRING_MAIL_USERNAME
+        sync: false
+      - key: SPRING_MAIL_PASSWORD
+        sync: false
