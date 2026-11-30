@@ -1,5 +1,6 @@
 package com.andy.recallify.generation.service;
 
+import com.andy.recallify.generation.api.GenerationFailedException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -208,6 +209,53 @@ class GeminiServiceTest {
         return method.invoke(target, args);
     }
 
+    @Test
+    void retriesProviderErrorsThenSucceeds() throws Exception {
+        try (StubGemini stub = new StubGemini("HTTP 503", "HTTP 429", "[{\"front\":\"Q\",\"back\":\"A\"}]")) {
+            GeminiService service = service(stub);
+            ReflectionTestUtils.setField(service, "retryBackoffMs", 0L);
+
+            org.assertj.core.api.Assertions.assertThat(MAPPER.readTree(service.generateFlashcards("text", 1L, "easy", 1L))).hasSize(1);
+            org.assertj.core.api.Assertions.assertThat(stub.calls()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void givesUpAfterThreeAttemptsAsProviderError() throws Exception {
+        try (StubGemini stub = new StubGemini("HTTP 503")) {
+            GeminiService service = service(stub);
+            ReflectionTestUtils.setField(service, "retryBackoffMs", 0L);
+
+            assertThatThrownBy(() -> service.generateFlashcards("text", 1L, "easy", 1L))
+                    .isInstanceOfSatisfying(GenerationFailedException.class,
+                            e -> org.assertj.core.api.Assertions.assertThat(e.kind()).isEqualTo(GenerationFailedException.Kind.PROVIDER_ERROR));
+            org.assertj.core.api.Assertions.assertThat(stub.calls()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void doesNotRetryClientErrors() throws Exception {
+        try (StubGemini stub = new StubGemini("HTTP 400")) {
+            GeminiService service = service(stub);
+            ReflectionTestUtils.setField(service, "retryBackoffMs", 0L);
+
+            assertThatThrownBy(() -> service.generateFlashcards("text", 1L, "easy", 1L))
+                    .isInstanceOf(GenerationFailedException.class);
+            org.assertj.core.api.Assertions.assertThat(stub.calls()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void malformedMcqOutputIsInvalidOutputAndNotRetried() throws Exception {
+        try (StubGemini stub = new StubGemini("not json")) {
+            GeminiService service = service(stub);
+
+            assertThatThrownBy(() -> service.generateMcqs("text", 1L, "easy", 1L))
+                    .isInstanceOfSatisfying(GenerationFailedException.class,
+                            e -> org.assertj.core.api.Assertions.assertThat(e.kind()).isEqualTo(GenerationFailedException.Kind.INVALID_OUTPUT));
+        }
+    }
+
     private static GeminiService service(StubGemini stub) {
         return service(stub, 10);
     }
@@ -228,6 +276,11 @@ class GeminiServiceTest {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
                 String response = this.responses.get(Math.min(nextResponse.getAndIncrement(), this.responses.size() - 1));
+                if (response.startsWith("HTTP ")) { // "HTTP 503" replies with that error status and no body
+                    exchange.sendResponseHeaders(Integer.parseInt(response.substring(5)), -1);
+                    exchange.close();
+                    return;
+                }
                 byte[] body = MAPPER.writeValueAsBytes(Map.of("candidates", List.of(Map.of("content", Map.of("parts", List.of(Map.of("text", response)))))));
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);

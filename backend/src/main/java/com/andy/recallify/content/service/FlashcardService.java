@@ -14,6 +14,8 @@ import com.andy.recallify.content.repository.FlashcardRepository;
 import com.andy.recallify.content.repository.SetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.andy.recallify.generation.api.GenerationFailedException;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -49,7 +51,12 @@ public class FlashcardService {
 
         String rawJson = generationApi.generateFlashcards(extractedText, count, level, userId);
 
-        List<Flashcard> flashcards = flashcardParser.parse(rawJson, set);  // attach set to each flashcard
+        List<Flashcard> flashcards;
+        try {
+            flashcards = flashcardParser.parse(rawJson, set);  // attach set to each item
+        } catch (JsonProcessingException e) {
+            throw new GenerationFailedException(GenerationFailedException.Kind.INVALID_OUTPUT, "Generated content did not match the expected shape");
+        }
 
         studyProgressApi.initialize(StudyKind.FLASHCARD, flashcardRepository.saveAll(flashcards).stream().map(Flashcard::getId).toList());
     }
