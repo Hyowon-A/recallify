@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FolderOpen, Globe, Lock } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 
 export type Folder = {
   id: string;
@@ -11,8 +11,6 @@ export type Folder = {
 };
 
 export default function FolderCard({ folder }: { folder: Folder }) {
-  const VisibilityIcon = folder.isPublic ? Globe : Lock;
-
   return (
     <Link
       to={`/folders/${folder.publicId}`}
@@ -26,12 +24,7 @@ export default function FolderCard({ folder }: { folder: Folder }) {
         <h3 className="min-w-0 flex-1 truncate pt-2 text-xl font-bold tracking-tight text-ink-900">
           {folder.title}
         </h3>
-        <span
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-            folder.isPublic ? "bg-accent-100 text-accent-800" : "bg-ink-100 text-ink-700"
-          }`}
-        >
-          <VisibilityIcon aria-hidden className="h-3.5 w-3.5" />
+        <span className={`shrink-0 pt-2.5 text-sm ${folder.isPublic ? "font-semibold text-accent-700" : "text-ink-600"}`}>
           {folder.isPublic ? "Public" : "Private"}
         </span>
       </div>
@@ -42,7 +35,7 @@ export default function FolderCard({ folder }: { folder: Folder }) {
           <dd className="text-2xl font-bold tabular-nums text-ink-900">{folder.mcqSetCount}</dd>
         </div>
         <div>
-          <dt>Flash sets</dt>
+          <dt>Flashcard sets</dt>
           <dd className="text-2xl font-bold tabular-nums text-ink-900">{folder.flashSetCount}</dd>
         </div>
       </dl>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, Pencil, Play, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Pencil, Play, Trash2 } from "lucide-react";
+import { FlashcardsPreview, QuestionsPreview } from "../components/SetPreview";
 import { ErrorState, SkeletonGrid } from "../components/PageState";
 import SetDeleteModal from "../components/SetDeleteModal";
 import {
@@ -14,7 +15,6 @@ import {
 } from "recharts";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError, responseError } from "../error";
 
 type SetType = "MCQ" | "FLASHCARD";
@@ -153,14 +153,13 @@ export default function Set() {
   const [err, setErr] = useState<string | null>(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const token = localStorage.getItem("token") ?? "";
   const [scores, setScores] = useState<{ score: number; takenAt: string }[]>(
     [],
   ); // MCQ only
-
-  const { t } = useTranslation();
 
   const handleDelete = async () => {
     if (!setId) return;
@@ -302,16 +301,13 @@ export default function Set() {
   const deleteSet = () => setDeleteOpen(true);
 
   async function handleCopy() {
-    const res = await fetchWithAuth(`${API_BASE_URL}/set/copy/${setId}`, {
-      method: "POST",
-    });
-
-    if (res.ok) {
-      // const newSetId = await res.json();
-      alert("Set copied! You can now find it in My Library.");
-      nav(`/dashboard`);
-    } else {
-      alert("Failed to copy set.");
+    setCopyError(null);
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/set/copy/${setId}`, { method: "POST" });
+      if (!res.ok) throw new Error(await responseError(res));
+      nav("/dashboard");
+    } catch (e: unknown) {
+      setCopyError(errorMessage(e, "Couldn't save this set to your dashboard. Please try again."));
     }
   }
 
@@ -366,16 +362,18 @@ export default function Set() {
         onCopy={handleCopy}
       />
 
+      {copyError && <ErrorState message={copyError} />}
+
       {/* Score chart only for MCQ */}
       {meta.type === "MCQ" && (
         <section className="surface-card rounded-2xl p-6">
           <h2 className="mb-4 text-lg font-bold text-ink-900">
-            {t("set.score")}
+            Score history (last 5 attempts)
           </h2>
           {scores.length > 0 ? (
             <>
               <p className="sr-only">
-                {t("set.score")}:{" "}
+                Score history (last 5 attempts):{" "}
                 {chartData.map((d) => `${d.date} ${d.score}`).join(", ")}
               </p>
               <div aria-hidden>
@@ -400,7 +398,7 @@ export default function Set() {
               </div>
             </>
           ) : (
-            <div className="text-sm text-ink-600">{t("set.noAttempt")}</div>
+            <div className="text-sm text-ink-600">No attempts yet. Try this quiz to see progress here.</div>
           )}
         </section>
       )}
@@ -414,7 +412,7 @@ export default function Set() {
 
       <SetDeleteModal
         open={deleteOpen}
-        itemName={meta?.title}
+        itemName={`set "${meta.title}"`}
         loading={deleting}
         onDelete={handleDelete}
         onClose={() => setDeleteOpen(false)}
@@ -436,48 +434,44 @@ function MetaHeader({
   onDelete?: () => void;
   onCopy?: () => void;
 }) {
-  const { i18n, t } = useTranslation();
-  const isEnglish = i18n.language.startsWith("en");
 
   const unit =
-    meta.type === "FLASHCARD" ? t("set.unit.flashcard") : t("set.unit.mcq");
+    meta.type === "FLASHCARD" ? "card" : "question";
   const startLabel =
-    meta.type === "FLASHCARD" ? t("set.learn.flashcard") : t("set.learn.mcq");
+    meta.type === "FLASHCARD" ? "Start review" : "Start quiz";
   return (
     <header className="space-y-3">
       <Link
         to={meta.folderPublicId ? `/folders/${meta.folderPublicId}` : "/dashboard"}
-        className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+        className="back-link"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" />
-        {t("set.backButton")}
+        Back to folder
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-title">{meta.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-600">
             <span>
-              {!isEnglish
-                ? `${meta.count}${unit}`
-                : `${meta.count} ${unit}${meta.count !== 1 ? "s" : ""}`}
+              {`${meta.count} ${unit}${meta.count !== 1 ? "s" : ""}`}
             </span>
             {meta.isPublic ? (
               <span className="font-semibold text-accent-700">
-                {t("set.visibility.public")}
+                Public
               </span>
             ) : (
-              <span>{t("set.visibility.private")}</span>
+              <span>Private</span>
             )}
             {meta.isOwner && (
               <>
                 <span className="rounded-full ring-1 ring-inset ring-ink-300 px-3 py-1 text-xs font-semibold text-ink-700">
-                  {t("set.status.new")} {meta.newC}
+                  New {meta.newC}
                 </span>
                 <span className="rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold text-accent-900">
-                  {t("set.status.learn")} {meta.learn}
+                  Learn {meta.learn}
                 </span>
                 <span className="rounded-full bg-accent-700 px-3 py-1 text-xs font-semibold text-paper">
-                  {t("set.status.due")} {meta.due}
+                  Due {meta.due}
                 </span>
               </>
             )}
@@ -486,19 +480,19 @@ function MetaHeader({
 
         <div className="flex flex-wrap items-center gap-2">
           {onEdit && meta.isOwner && (
-            <button type="button" onClick={onEdit} className="btn-ghost">
+            <button type="button" onClick={onEdit} className="btn-outline">
               <Pencil aria-hidden className="h-4 w-4" />
-              {t("set.edit")}
+              Edit
             </button>
           )}
           {onDelete && meta.isOwner && (
             <button
               type="button"
               onClick={onDelete}
-              aria-label="Delete set"
-              className="inline-flex cursor-pointer items-center justify-center rounded-full border border-ink-300 bg-paper p-2.5 text-ink-950 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
+              className="btn-outline"
             >
               <Trash2 aria-hidden className="h-4 w-4" />
+              Delete set
             </button>
           )}
           {onStart && meta.isOwner && (
@@ -510,107 +504,11 @@ function MetaHeader({
           {!meta.isOwner && (
             <button type="button" onClick={onCopy} className="btn-primary">
               <Copy aria-hidden className="h-4 w-4" />
-              {t("set.copy")}
+              Save to My Dashboard
             </button>
           )}
         </div>
       </div>
     </header>
-  );
-}
-
-function QuestionsPreview({ questions }: { questions: Question[] }) {
-  const { t } = useTranslation();
-  return (
-    <div className="space-y-4">
-      {questions.map((q, idx) => (
-        <section key={q.id} className="surface-card rounded-2xl p-6">
-          <h2 className="mb-4 font-bold text-ink-900">
-            Q{idx + 1}. {q.question}
-          </h2>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {q.options.map((o) => (
-              <div
-                key={o.id}
-                className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
-                  o.correct
-                    ? "border-accent-300 bg-accent-50 text-accent-900"
-                    : "border-ink-200 bg-paper text-ink-700"
-                }`}
-              >
-                <span className="font-bold">{o.id}.</span>
-                <span className="flex-1">{o.option}</span>
-                {o.correct && (
-                  <>
-                    <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" />
-                    <span className="sr-only">Correct answer</span>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {(q.explanation || q.options.some((o) => o.explanation)) && (
-            <details className="mt-4 rounded-xl border border-ink-200 bg-paper px-4 py-3">
-              <summary className="cursor-pointer rounded-full text-sm font-semibold text-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600">
-                {t("set.explanation")}
-              </summary>
-              <div className="mt-3 space-y-2 text-sm">
-                {q.explanation && (
-                  <div className="rounded-xl border border-accent-200 bg-accent-50 p-3 text-accent-900">
-                    {q.explanation}
-                  </div>
-                )}
-                {q.options.map(
-                  (o) =>
-                    o.explanation && (
-                      <div
-                        key={o.id}
-                        className={`rounded-xl border p-3 ${
-                          o.correct
-                            ? "border-accent-200 bg-accent-50 text-accent-900"
-                            : "border-ink-200 bg-ink-50 text-ink-700"
-                        }`}
-                      >
-                        <span className="mr-2 font-bold">{o.id}.</span>
-                        {o.explanation}
-                      </div>
-                    ),
-                )}
-              </div>
-            </details>
-          )}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function FlashcardsPreview({ cards }: { cards: Flashcard[] }) {
-  const { t } = useTranslation();
-  return (
-    <div className="space-y-4">
-      {cards.map((c, idx) => (
-        <section key={c.id} className="surface-card rounded-2xl p-6">
-          <h2 className="eyebrow mb-3">
-            {t("set.card")} {idx + 1}
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-ink-200 bg-paper p-4">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-500">
-                {t("set.front")}{" "}
-              </div>
-              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.front}</div>
-            </div>
-            <div className="rounded-xl border border-ink-200 bg-paper p-4">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-500">
-                {t("set.back")}{" "}
-              </div>
-              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.back}</div>
-            </div>
-          </div>
-        </section>
-      ))}
-    </div>
   );
 }

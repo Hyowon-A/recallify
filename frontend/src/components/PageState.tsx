@@ -43,7 +43,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-paper px-4 py-2 font-semibold text-ink-950 ring-1 ring-ink-300 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-950"
+          className="btn-outline"
         >
           <RefreshCw aria-hidden className="h-4 w-4" />
           Retry

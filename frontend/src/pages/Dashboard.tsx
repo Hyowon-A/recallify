@@ -217,7 +217,7 @@ export default function Dashboard() {
             body="Folders group your MCQ and flashcard sets. Create one to start generating study material."
           >
             {!isCreateOpen && (
-              <button type="button" onClick={openCreate} className="btn-ghost mt-2 bg-paper ring-1 ring-ink-200">
+              <button type="button" onClick={openCreate} className="btn-outline mt-2">
                 <Plus aria-hidden className="h-4 w-4" />
                 New folder
               </button>

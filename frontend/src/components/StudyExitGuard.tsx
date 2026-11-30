@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useBeforeUnload, useBlocker } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 
 export default function StudyExitGuard({ active }: { active: boolean }) {
-  const { t } = useTranslation();
   const blocker = useBlocker(active);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stayButtonRef = useRef<HTMLButtonElement>(null);
@@ -52,17 +50,17 @@ export default function StudyExitGuard({ active }: { active: boolean }) {
     >
       <div className="surface-card w-full max-w-md rounded-2xl bg-paper p-6 sm:p-8">
         <h2 id="study-exit-title" className="text-xl font-bold tracking-tight text-ink-950">
-          {t("study.exitTitle")}
+          Leave this study session?
         </h2>
         <p id="study-exit-description" className="mt-2 text-sm text-ink-600">
-          {t("study.exitMessage")}
+          Your current session will end. Progress you've submitted is saved.
         </p>
         <div className="mt-6 flex items-center justify-end gap-2">
-          <button ref={stayButtonRef} type="button" onClick={stay} className="btn-primary">
-            {t("study.stay")}
-          </button>
           <button type="button" onClick={leave} className="btn-ghost text-ink-950 hover:text-ink-950">
-            {t("study.leave")}
+            Leave session
+          </button>
+          <button ref={stayButtonRef} type="button" onClick={stay} className="btn-primary">
+            Stay in session
           </button>
         </div>
       </div>

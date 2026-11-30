@@ -68,12 +68,23 @@ textarea {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-ink-700 transition-colors hover:bg-paper/80 hover:text-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600;
   }
 
-  .page-title {
-    @apply text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-[-0.02em] text-ink-950 md:text-4xl;
+  /* Secondary and destructive actions: a quiet outlined pill. */
+  .btn-outline {
+    @apply btn-ghost bg-paper ring-1 ring-inset ring-ink-300 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  .eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.18em] text-accent-700;
+  /* Icon-only close button in dialog headers. */
+  .btn-close {
+    @apply -mr-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* "Back to ..." link above a page title. */
+  .back-link {
+    @apply inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600;
+  }
+
+  .page-title {
+    @apply text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-[-0.02em] text-ink-950 md:text-4xl;
   }
 
   .icon-tile {

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, X } from "lucide-react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Check, X } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import FinalResultModal from "../components/FinalResultModal";
 import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError, responseError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import StudyHeader from "../components/StudyHeader";
 import { estimateNextInterval, gradesForMcqAnswer, isStudyableSrsState } from "../srs";
 
 type Option = { id: string; option: string; correct?: boolean; explanation?: string,};
@@ -57,8 +57,6 @@ export default function LearnMCQ() {
 
   const [showResults, setShowResults] = useState(false);
 
-  const { t } = useTranslation();
-
   useEffect(() => {
     if (questions || !setId) {
       setLoading(false);
@@ -83,13 +81,13 @@ export default function LearnMCQ() {
 
         if (!res.ok) {
           const msg = await responseError(res);
-          throw new Error(msg || "Failed to load deck");
+          throw new Error(msg || "Failed to load set");
         }
 
         const data = await res.json();
 
         const questions: Question[] = (Array.isArray(data) ? data : data.mcqs ?? []).map(mapQuestion);
-        setDeckTitle(data.title ?? "MCQ Deck");
+        setDeckTitle(data.title ?? "MCQ set");
         setQuestions(filterLearnAndDue(questions));
 
       } catch (e: unknown) {
@@ -119,7 +117,7 @@ export default function LearnMCQ() {
     const isCorrect = selected === correctId;
 
     const allButtons = [1, 2, 3, 4].map((grade) => {
-      const label = [(t("study.label.again")),(t("study.label.hard")),(t("study.label.good")),(t("study.label.easy"))][grade-1] ?? `Grade ${grade}`;
+      const label = [("Again"),("Hard"),("Good"),("Easy")][grade-1] ?? `Grade ${grade}`;
       const intervalText = estimateNextInterval(grade, q.ef, q.repetitions, q.interval_hours);
       return { grade, label, intervalText };
     });
@@ -212,7 +210,7 @@ export default function LearnMCQ() {
   if (loading) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle="Loading…" setId={setId || ""} total={0} index={0} progressPct={0} />
+        <StudyHeader unit="question" title={deckTitle || "MCQ set"} setId={setId || ""} total={0} index={0} progressPct={0} />
         <SkeletonGrid count={2} />
       </div>
     );
@@ -221,7 +219,7 @@ export default function LearnMCQ() {
   if (err) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle="Error" setId={setId || ""} total={0} index={0} progressPct={0} />
+        <StudyHeader unit="question" title={deckTitle || "MCQ set"} setId={setId || ""} total={0} index={0} progressPct={0} />
         <ErrorState message={err} />
       </div>
     );
@@ -230,8 +228,8 @@ export default function LearnMCQ() {
   if (!questions || questions.length === 0 || !q) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle={deckTitle || "MCQ Deck"} setId={setId || ""} total={0} index={0} progressPct={0} />
-        <EmptyState title="No questions found for this deck." />
+        <StudyHeader unit="question" title={deckTitle || "MCQ set"} setId={setId || ""} total={0} index={0} progressPct={0} />
+        <EmptyState title="Nothing to review right now" body="Questions come back here when they're due." />
       </div>
     );
   }
@@ -239,8 +237,7 @@ export default function LearnMCQ() {
   return (
     <div className="mx-auto w-full">
       <StudyExitGuard active={!showResults && Boolean(q)} />
-      <Header
-        deckTitle={deckTitle || "MCQ Deck"}
+      <StudyHeader unit="question" title={deckTitle || "MCQ set"}
         setId={setId || ""}
         total={questions.length}
         index={index}
@@ -287,7 +284,7 @@ export default function LearnMCQ() {
               disabled={!selected}
               className="btn-primary"
             >
-              {(t("study.submit"))}
+              Submit
             </button>
           )}
         </div>
@@ -298,7 +295,7 @@ export default function LearnMCQ() {
             <div className="rounded-xl border border-accent-200 bg-accent-50 p-4 text-sm text-ink-800">
               <div className="mb-1 flex items-center gap-2 font-bold text-accent-800">
                 <Check aria-hidden className="h-4 w-4" />
-                Correct Answer
+                Correct answer
               </div>
               <div>
                 <span className="font-semibold">{q.options.find(o => o.correct)?.id}.</span>{" "}
@@ -314,7 +311,7 @@ export default function LearnMCQ() {
               <div className="rounded-xl border border-ink-300 bg-ink-100 p-4 text-sm text-ink-800">
                 <div className="mb-1 flex items-center gap-2 font-bold text-ink-950">
                   <X aria-hidden className="h-4 w-4" />
-                  Your Answer
+                  Your answer
                 </div>
                 <div>
                   <span className="font-semibold">{q.options.find(o => o.id === selected)?.id}.</span>{" "}
@@ -344,57 +341,5 @@ export default function LearnMCQ() {
         )}
       </div>
     </div>
-  );
-}
-
-function Header({
-  deckTitle,
-  setId,
-  total,
-  index,
-  progressPct,
-}: {
-  deckTitle: string;
-  setId: string;
-  total: number;
-  index: number;
-  progressPct: number;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="mb-4 flex items-center gap-3">
-        <Link
-          to={`/sets/${setId}`}
-          className="btn-ghost shrink-0 !px-4"
-        >
-          <ArrowLeft aria-hidden className="h-4 w-4" />
-          {(t("set.backButton"))}
-        </Link>
-        <div className="min-w-0">
-          <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
-          <p className="text-sm text-ink-500">{total > 0 ? `${total} questions` : "—"}</p>
-        </div>
-      </div>
-
-      <div className="mb-5 flex items-center gap-3">
-        <div
-          role="progressbar"
-          aria-label={deckTitle}
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={index}
-          className="h-2 w-full rounded-full bg-ink-200"
-        >
-          <div
-            className="h-full rounded-full bg-accent-500"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-        <div className="w-24 text-right text-sm font-semibold text-ink-600">
-          {total > 0 ? `${index} / ${total}` : ""}
-        </div>
-      </div>
-    </>
   );
 }

@@ -1,7 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-// English only for now; translate if the Korean audience needs it.
 const CONTACT_URL = "https://github.com/Hyowon-A/Recallify/issues";
 
 export default function Privacy() {
@@ -10,16 +9,16 @@ export default function Privacy() {
   const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));
 
   return (
-    <article className="mx-auto max-w-2xl space-y-4 text-ink-700">
+    <article className="max-w-2xl space-y-4 pb-8 text-ink-700">
       <button
         type="button"
         onClick={goBack}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+        className="back-link cursor-pointer"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" />
         Back
       </button>
-      <h1 className="text-3xl font-bold tracking-tight text-ink-950">Privacy notice</h1>
+      <h1 className="page-title">Privacy notice</h1>
       <p>Last updated: 24 November 2026.</p>
 
       <h2 className="pt-2 text-xl font-semibold text-ink-900">What we store</h2>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { API_BASE_URL } from "../config";
-import {useTranslation} from "react-i18next";
 
 type Mode = "login" | "signup";
 
@@ -73,8 +72,6 @@ export default function AuthModal({
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
-
-  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const googleButtonRef = useRef<HTMLDivElement>(null);
 
@@ -90,7 +87,7 @@ export default function AuthModal({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFormError(data?.detail || t("auth.googleError"));
+        setFormError(data?.detail || "Google sign-in failed. Please try again.");
         return;
       }
       localStorage.setItem("token", data.accessToken);
@@ -99,7 +96,7 @@ export default function AuthModal({
       localStorage.setItem("name", data.name);
       onSuccess({ email: data.email, name: data.name });
     } catch {
-      setFormError(t("auth.googleError"));
+      setFormError("Google sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -386,7 +383,7 @@ export default function AuthModal({
       type="button"
       className={`absolute inset-y-0 right-1 my-auto grid h-10 w-10 place-items-center rounded-full text-ink-500 hover:text-accent-700 ${focusRing}`}
       onClick={() => setShowPassword(!showPassword)}
-      aria-label={showPassword ? t("auth.hidePw") : t("auth.showPw")}
+      aria-label={showPassword ? "Hide password" : "Show password"}
       aria-pressed={showPassword}
     >
       {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
@@ -408,8 +405,8 @@ export default function AuthModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label={t("auth.close")}
-            className={`-mr-2 grid h-11 w-11 place-items-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-950 ${focusRing}`}
+            aria-label="Close"
+            className="btn-close"
           >
             <X aria-hidden className="h-5 w-5" />
           </button>
@@ -418,9 +415,9 @@ export default function AuthModal({
         {!forgotPw ? (
           <>
             <h2 id="auth-title" className="text-2xl font-bold tracking-tight text-ink-950">
-              {mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}
+              {mode === "login" ? "Welcome back" : "Create your account"}
             </h2>
-            <p className="mt-1.5 text-ink-600">{mode === "login" ? t("auth.loginSub") : t("auth.signupSub")}</p>
+            <p className="mt-1.5 text-ink-600">{mode === "login" ? "Log in to pick up where you left off." : "Turn your notes into quizzes and flashcards."}</p>
 
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
               <div className="mt-6 flex w-full justify-center" ref={googleButtonRef} />
@@ -429,12 +426,12 @@ export default function AuthModal({
             <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
               {mode === "signup" && (
                 <div>
-                  <label htmlFor="auth-name" className={labelCls}>{t("auth.name")}</label>
+                  <label htmlFor="auth-name" className={labelCls}>Name</label>
                   <input
                     id="auth-name"
                     value={name}
                     onChange={(e) => onNameChange(e.target.value)}
-                    placeholder={t("auth.namePh")}
+                    placeholder="Your name"
                     className={inputCls("")}
                     autoComplete="name"
                   />
@@ -442,7 +439,7 @@ export default function AuthModal({
               )}
 
               <div>
-                <label htmlFor="auth-email" className={labelCls}>{t("auth.email")}</label>
+                <label htmlFor="auth-email" className={labelCls}>Email</label>
                 <input
                   id="auth-email"
                   value={email}
@@ -460,11 +457,11 @@ export default function AuthModal({
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-3">
                   <label htmlFor="auth-password" className="text-sm font-semibold text-ink-800">
-                    {t("auth.password")}
+                    Password
                   </label>
                   {mode === "login" && (
                     <button type="button" onClick={openForgot} className={`text-sm ${linkBtn}`}>
-                      {t("auth.forgotPw")}
+                      Forgot password?
                     </button>
                   )}
                 </div>
@@ -485,14 +482,14 @@ export default function AuthModal({
                   <FieldError id="auth-password-error" msg={pwError} />
                 ) : (
                   mode === "signup" && (
-                    <p id="auth-password-hint" className="mt-1.5 text-sm text-ink-500">{t("auth.pwHint")}</p>
+                    <p id="auth-password-hint" className="mt-1.5 text-sm text-ink-500">At least 10 characters, including a capital letter and a number.</p>
                   )
                 )}
               </div>
 
               {mode === "signup" && (
                 <div>
-                  <label htmlFor="auth-confirm" className={labelCls}>{t("auth.confirmPw")}</label>
+                  <label htmlFor="auth-confirm" className={labelCls}>Confirm password</label>
                   <input
                     id="auth-confirm"
                     value={confirmSignupPw}
@@ -519,14 +516,14 @@ export default function AuthModal({
 
               <button className={primaryBtn} disabled={loading}>
                 {loading && <Loader2 aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
-                {loading ? (mode === "login" ? "Logging in..." : "Signing up...") : mode === "login" ? t("landing.login") : t("landing.signup")}
+                {loading ? (mode === "login" ? "Logging in..." : "Signing up...") : mode === "login" ? "Log in" : "Sign up"}
               </button>
             </form>
 
             <p className="mt-6 text-center text-sm text-ink-600">
-              {mode === "login" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
+              {mode === "login" ? "New to Recallify?" : "Already have an account?"}{" "}
               <button type="button" onClick={() => onSwitch(mode === "login" ? "signup" : "login")} className={linkBtn}>
-                {mode === "login" ? t("landing.signup") : t("landing.login")}
+                {mode === "login" ? "Sign up" : "Log in"}
               </button>
             </p>
           </>
@@ -613,7 +610,7 @@ export default function AuthModal({
                     {newPwError ? (
                       <FieldError id="forgot-new-error" msg={newPwError} />
                     ) : (
-                      <p className="mt-1.5 text-sm text-ink-500">{t("auth.pwHint")}</p>
+                      <p className="mt-1.5 text-sm text-ink-500">At least 10 characters, including a capital letter and a number.</p>
                     )}
                   </div>
                   <div>

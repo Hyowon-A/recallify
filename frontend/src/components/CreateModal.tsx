@@ -3,7 +3,6 @@ import { FileText, Sparkles, Upload, X } from "lucide-react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { responseError } from "../error";
-import { useTranslation } from "react-i18next";
 
 const MAX_COUNT = 20;
 const duplicateSetTitleMessage = "You already have a set with this title.";
@@ -15,12 +14,18 @@ type SetType = "MCQ" | "FLASHCARD";
 // The backend doesn't report progress, so stages advance on a timer tuned to measured
 // timings (topic planning ~1s, two parallel batches ~10s). `at` is seconds since Generate.
 const STAGES = [
-  { at: 0, key: "reading", progress: 0.15 },
-  { at: 2, key: "planning", progress: 0.3 },
-  { at: 4, key: "writing", progress: 0.65 },
-  { at: 14, key: "finishing", progress: 0.9 },
+  { at: 0, label: "Reading your PDF...", progress: 0.15 },
+  { at: 2, label: "Picking the key topics...", progress: 0.3 },
+  { at: 4, label: "Writing your questions...", progress: 0.65 },
+  { at: 14, label: "Almost done, checking for duplicates...", progress: 0.9 },
 ] as const;
 type Level = "easy" | "normal" | "hard";
+const LEVEL_LABEL: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+const GENERATION_ERROR = {
+  failed: "Couldn't generate your set. Please try again.",
+  duplicateTitle: "You already have a set with this title.",
+  monthlyLimit: "You've used all your generations for this month.",
+};
 
 export default function CreateModal({
   type,
@@ -33,9 +38,7 @@ export default function CreateModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const { i18n, t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const isEnglish = i18n.language.startsWith("en");
 
   const [deckTitle, setDeckTitle] = useState("");
   const [deckType, setDeckType] = useState<SetType>(type);
@@ -55,7 +58,7 @@ export default function CreateModal({
   const [requestsRemaining, setRequestsRemaining] = useState<number | null>(null);
   const [quotaChecked, setQuotaChecked] = useState(false);
 
-  const unit = deckType === "MCQ" ? t("set.unit.mcq") : t("set.unit.flashcard");
+  const unit = deckType === "MCQ" ? "question" : "card";
 
   const refreshRequestsRemaining = useCallback(async () => {
     try {
@@ -148,7 +151,7 @@ export default function CreateModal({
       closeDialog();
       onCreated();
     } catch (error) {
-      console.error("Deck generation failed", error);
+      console.error("Set generation failed", error);
       if (setId !== undefined && !generationSucceeded) {
         try {
           const deleteRes = await fetchWithAuth(
@@ -232,19 +235,19 @@ export default function CreateModal({
               className="text-xl font-bold tracking-[-0.02em] text-ink-950"
             >
               {deckType === "MCQ"
-                ? t("create.setType.mcq")
-                : t("create.setType.flashcard")}
+                ? "Create MCQs"
+                : "Create flashcards"}
             </h2>
-            <p className="mt-1 text-sm text-ink-600">{t("create.uploadText")}</p>
+            <p className="mt-1 text-sm text-ink-600">Upload notes → AI generates questions.</p>
           </div>
           <button
             type="button"
-            aria-label={t("create.cancel")}
+            aria-label="Close"
             disabled={loading}
             onClick={closeModal}
-            className="btn-ghost !px-3 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-close"
           >
-            <X aria-hidden className="h-4 w-4" />
+            <X aria-hidden className="h-5 w-5" />
           </button>
         </header>
 
@@ -257,7 +260,7 @@ export default function CreateModal({
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
               <div>
                 <label htmlFor="deck-title" className={labelCls}>
-                  {t("create.title")}
+                  Set title
                 </label>
                 <div
                   className={`field-shell rounded-xl px-4 py-2.5 ${
@@ -279,14 +282,14 @@ export default function CreateModal({
                 </div>
                 {fieldError === "title" && (
                   <p id="deck-title-error" role="alert" className="mt-1.5 text-sm font-medium text-ink-950">
-                    {t("create.titleMissing")}
+                    Please enter a set title.
                   </p>
                 )}
               </div>
 
               <div>
                 <label htmlFor="deck-count" className={labelCls}>
-                  {t("create.questions")}
+                  Questions
                 </label>
                 <div className="field-shell flex items-center rounded-xl px-4 py-2.5">
                   <input
@@ -323,7 +326,7 @@ export default function CreateModal({
                       className={`${segment(deckType === value)} !px-2`}
                       onClick={() => setDeckType(value)}
                     >
-                      {value === "MCQ" ? t("set.type.mcq") : t("set.type.flashcard")}
+                      {value === "MCQ" ? "MCQ" : "Flashcard"}
                     </button>
                   ))}
                 </div>
@@ -341,7 +344,7 @@ export default function CreateModal({
                       className={`${segment(level === value)} !px-2`}
                       onClick={() => setLevel(value)}
                     >
-                      {t(`create.level.${value}`)}
+                      {LEVEL_LABEL[value]}
                     </button>
                   ))}
                 </div>
@@ -387,13 +390,13 @@ export default function CreateModal({
                         : "border-ink-300 bg-paper"
                   }`}
                 >
-                  <p className="text-sm font-semibold text-ink-900">{t("create.drop")}</p>
+                  <p className="text-sm font-semibold text-ink-900">Drag & drop a PDF</p>
                   <label
                     htmlFor="deck-file"
                     className="btn-ghost !py-2 bg-paper ring-1 ring-ink-200 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-600"
                   >
                     <Upload aria-hidden className="h-4 w-4" />
-                    {t("create.chooseFile")}
+                    Choose file
                     <input
                       id="deck-file"
                       type="file"
@@ -407,7 +410,7 @@ export default function CreateModal({
               )}
               {fieldError === "file" && (
                 <p id="deck-file-error" role="alert" className="mt-1.5 text-sm font-medium text-ink-950">
-                  {t("create.fileMissing")}
+                  Please upload a file.
                 </p>
               )}
             </div>
@@ -417,12 +420,12 @@ export default function CreateModal({
                 role="alert"
                 className="rounded-xl border border-ink-300 bg-ink-100 px-4 py-2.5 text-sm font-medium text-ink-950"
               >
-                {t(`create.generate.${generationError}`)}
+                {GENERATION_ERROR[generationError]}
               </p>
             )}
             {quotaChecked && requestsRemaining !== null && (
               <p aria-live="polite" className="text-sm text-ink-600">
-                {t("create.quota.remaining", { count: requestsRemaining })}
+                {requestsRemaining} generation{requestsRemaining === 1 ? "" : "s"} left this month
               </p>
             )}
           </fieldset>
@@ -432,7 +435,7 @@ export default function CreateModal({
           {loading && (
             <div role="status" className="space-y-2">
               <p className="text-sm font-medium text-ink-700">
-                {t(`create.stage.${STAGES[stage].key}`)}
+                {STAGES[stage].label}
               </p>
               <div className="h-1.5 overflow-hidden rounded-full bg-accent-100">
                 <div
@@ -445,16 +448,16 @@ export default function CreateModal({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-600">
               {count} {unit}
-              {count !== 1 && isEnglish ? "s" : ""} · {t(`create.level.${level}`)}
+              {count !== 1 ? "s" : ""} · {LEVEL_LABEL[level]}
             </p>
             <div className="flex items-center gap-2">
               <button type="button" onClick={handleGenerate} disabled={loading || requestsRemaining === 0} className="btn-primary">
                 <Sparkles aria-hidden className="h-4 w-4" />
                 {loading
-                  ? t("create.generate.loading")
+                  ? "Generating..."
                   : deckType === "MCQ"
-                    ? t("create.generate.mcq")
-                    : t("create.generate.flashcard")}
+                    ? "Generate MCQs"
+                    : "Generate flashcards"}
               </button>
             </div>
           </div>

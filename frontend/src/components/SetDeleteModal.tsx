@@ -72,9 +72,9 @@ export default function SetDeleteModal({
             ref={deleteBtnRef}
             onClick={onDelete}
             disabled={loading}
-            className="ml-2 inline-flex cursor-pointer items-center justify-center rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center justify-center rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-ink-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? "Deleting…" : "Delete"}
+            {loading ? "Deleting..." : "Delete"}
           </button>
         </div>
       </div>

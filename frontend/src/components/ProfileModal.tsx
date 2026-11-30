@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { X } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import SetDeleteModal from "./SetDeleteModal";
 
 export default function ProfileModal({
@@ -28,14 +27,13 @@ export default function ProfileModal({
   const [newPwError, setNewPwError] = useState("");
   const [confirmPwError, setConfirmPwError] = useState("");
   const [nameError, setNameError] = useState("");
+  const [formError, setFormError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
-
-  const { t } = useTranslation();
   const fieldCls =
     "field-shell h-12 w-full rounded-xl px-4 text-base text-ink-900 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500";
 
@@ -128,6 +126,7 @@ export default function ProfileModal({
       return;
     }
 
+    setFormError("");
     const res = await fetchWithAuth(`${API_BASE_URL}/user/edit`, {
       method: "PUT",
       body: JSON.stringify(body),
@@ -140,10 +139,10 @@ export default function ProfileModal({
         if (data.detail.toLowerCase().includes("password")) {
           setCurrentPwError(data.detail);
         } else {
-          alert(data.detail);
+          setFormError(data.detail);
         }
       } else {
-        alert("Something went wrong. Please try again.");
+        setFormError("Something went wrong. Please try again.");
       }
       return;
     }
@@ -169,8 +168,6 @@ export default function ProfileModal({
     setConfirmPwError("");
 
     closeModal();
-
-    alert("Profile updated");
   }
 
   async function handleDelete() {
@@ -181,7 +178,7 @@ export default function ProfileModal({
       if (!res.ok) throw new Error();
       onLogout(); // clears local tokens; its server logout call fails harmlessly
     } catch {
-      setDeleteError(t("profile.deleteFailed"));
+      setDeleteError("Could not delete your account. Please try again.");
     } finally {
       setDeleting(false);
     }
@@ -194,6 +191,7 @@ export default function ProfileModal({
 
   // Revert unsaved edits and leave edit mode.
   function resetEdits() {
+        setFormError("");
         // Clear password fields
         setCurrentPassword("");
         setNewPassword("");
@@ -233,9 +231,9 @@ export default function ProfileModal({
     >
       <div className="surface-card relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-paper p-6 sm:p-8">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id="profile-title" className="text-2xl font-bold tracking-tight text-ink-950">{(t("profile.profile"))}</h2>
-          <button type="button" aria-label="Close" onClick={closeModal} className="btn-ghost !px-3 shrink-0">
-            <X aria-hidden className="h-4 w-4" />
+          <h2 id="profile-title" className="text-2xl font-bold tracking-tight text-ink-950">Profile</h2>
+          <button type="button" aria-label="Close" onClick={closeModal} className="btn-close">
+            <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
 
@@ -247,7 +245,7 @@ export default function ProfileModal({
 
         {/* --- Name --- */}
         <div>
-          <label htmlFor="pf-name" className="mb-1.5 block text-sm font-semibold text-ink-800">{(t("profile.name"))}</label>
+          <label htmlFor="pf-name" className="mb-1.5 block text-sm font-semibold text-ink-800">Name</label>
           <input id="pf-name"
             disabled={!editable}
             className={fieldCls}
@@ -259,7 +257,7 @@ export default function ProfileModal({
 
         {/* --- Email --- */}
         <div>
-          <label htmlFor="pf-email" className="mb-1.5 mt-4 block text-sm font-semibold text-ink-800">{(t("profile.email"))}</label>
+          <label htmlFor="pf-email" className="mb-1.5 mt-4 block text-sm font-semibold text-ink-800">Email</label>
           <input id="pf-email"
             disabled
             type="email"
@@ -272,7 +270,7 @@ export default function ProfileModal({
         {editable && (
           <div className="mt-4 space-y-3">
             <div>
-              <label htmlFor="pf-cur" className="mb-1.5 block text-sm font-semibold text-ink-800">{(t("profile.currentPw"))}</label>
+              <label htmlFor="pf-cur" className="mb-1.5 block text-sm font-semibold text-ink-800">Current password</label>
               <input id="pf-cur"
                 type="password"
                 className={fieldCls}
@@ -282,7 +280,7 @@ export default function ProfileModal({
               {currentPwError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{currentPwError}</p>}
             </div>
             <div>
-              <label htmlFor="pf-new" className="mb-1.5 block text-sm font-semibold text-ink-800">{(t("profile.newPw"))}</label>
+              <label htmlFor="pf-new" className="mb-1.5 block text-sm font-semibold text-ink-800">New password</label>
               <input id="pf-new"
                 type="password"
                 className={fieldCls}
@@ -292,7 +290,7 @@ export default function ProfileModal({
               {newPwError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{newPwError}</p>}
             </div>
             <div>
-              <label htmlFor="pf-conf" className="mb-1.5 block text-sm font-semibold text-ink-800">{(t("profile.confirmNewPw"))}</label>
+              <label htmlFor="pf-conf" className="mb-1.5 block text-sm font-semibold text-ink-800">Confirm new password</label>
               <input id="pf-conf"
                 type="password"
                 className={fieldCls}
@@ -304,6 +302,12 @@ export default function ProfileModal({
           </div>
         )}
 
+        {formError && (
+          <p role="alert" className="mt-6 rounded-xl border border-ink-300 bg-ink-100 px-3 py-2 text-sm text-ink-950">
+            {formError}
+          </p>
+        )}
+
         {/* --- Footer Buttons --- */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           {!editable && (
@@ -313,14 +317,14 @@ export default function ProfileModal({
                 onClick={onLogout}
                 className="btn-ghost !px-3 !text-accent-700"
               >
-                {(t("profile.logout"))}
+                Log out
               </button>
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
                 className="btn-ghost !px-3 !text-ink-950"
               >
-                {t("profile.deleteAccount")}
+                Delete account
               </button>
             </>
           )}
@@ -328,7 +332,7 @@ export default function ProfileModal({
           <div className="ml-auto flex items-center gap-2">
             {editable && (
               <button type="button" onClick={resetEdits} className="btn-ghost">
-                {(t("profile.cancel"))}
+                Cancel
               </button>
             )}
 
@@ -338,7 +342,7 @@ export default function ProfileModal({
                 onClick={handleSubmit}
                 className="btn-primary"
               >
-                {(t("profile.save"))}
+                Save
               </button>
             ) : (
               <button
@@ -346,7 +350,7 @@ export default function ProfileModal({
                 onClick={() => setEditable(true)}
                 className="btn-ghost !px-3"
               >
-                {(t("profile.edit"))}
+                Edit
               </button>
             )}
           </div>
@@ -354,8 +358,8 @@ export default function ProfileModal({
       </div>
       <SetDeleteModal
         open={deleteOpen}
-        itemName={t("profile.deleteItem")}
-        description={deleteError || t("profile.deleteConfirm")}
+        itemName="your account"
+        description={deleteError || "Permanently delete your account and all your folders, sets and progress? This cannot be undone."}
         loading={deleting}
         onDelete={handleDelete}
         onClose={closeDeleteConfirm}

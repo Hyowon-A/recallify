@@ -58,13 +58,13 @@ export default function FinalResultModal({
           <PartyPopper aria-hidden className="h-5 w-5" />
         </span>
         <h2 id="final-result-title" className="mb-4 text-2xl font-bold text-ink-950">
-          {mode === "MCQ" ? "Quiz Complete!" : "Session Complete!"}
+          {mode === "MCQ" ? "Quiz complete" : "Review complete"}
         </h2>
 
         {mode === "MCQ" ? (
           <>
             <p className="mb-2 text-lg font-bold text-ink-900">
-              Your Score: {correct} / {total}
+              Score: {correct} / {total}
             </p>
             <p className="mb-6 text-ink-600">{scorePercent}% correct</p>
           </>
@@ -80,7 +80,7 @@ export default function FinalResultModal({
           onClick={backToSet}
           className="btn-primary"
         >
-          Back to the Set
+          Back to set
         </button>
       </div>
     </dialog>
