@@ -1,13 +1,16 @@
 package com.andy.recallify.generation.service;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.generation.api.GeminiRequestLimitExceededException;
 import com.andy.recallify.generation.api.GenerationDisabledException;
 import com.andy.recallify.identity.api.IdentityUserLookup;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.UserRepository;
 import com.andy.recallify.identity.service.IdentityUserLookupService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -25,15 +28,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Import({GeminiRequestLimiter.class, IdentityUserLookupService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class GeminiRequestLimiterIT {
+class GeminiRequestLimiterIT extends PostgresIT {
     private static final int LIMIT = GeminiRequestLimiter.MONTHLY_LIMIT;
 
     @Autowired private GeminiRequestLimiter limiter;
     @Autowired private IdentityUserLookup users;
     @Autowired private UserRepository userRepository;
+
+    // Nothing here rolls back, and the Postgres container is shared by every IT.
+    @AfterEach
+    void cleanUp() {
+        userRepository.deleteAll();
+    }
 
     private Long newUser(String email) {
         User user = new User();

@@ -52,6 +52,8 @@ public class SecurityConfig {
                                 "/api/user/verifyResetCode",
                                 "/api/user/refresh").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/user/resetPassword").permitAll()
+                        // Render's health check cannot send a token. Health only; /actuator/info stays private.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
@@ -70,6 +72,7 @@ public class SecurityConfig {
         cfg.setAllowedMethods(List.of("GET","POST","PUT","DELETE","OPTIONS"));
         cfg.setAllowedHeaders(List.of("Authorization","Content-Type"));
         cfg.setAllowCredentials(true);
+        cfg.setMaxAge(3600L); // browsers reuse a preflight result for an hour (Chrome caps it at 2 h) instead of repeating OPTIONS
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cfg);

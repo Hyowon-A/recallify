@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class AuthorizationMatrixIT {
+class AuthorizationMatrixIT extends PostgresIT {
     /** Owner-only data is invisible to others (404) or read-only (403). OK = any status except 401/403/404. */
     static final int OK = -1;
 
@@ -126,7 +126,9 @@ class AuthorizationMatrixIT {
     @Autowired private FlashcardRepository flashcardRepository;
     @Autowired private McqRepository mcqRepository;
     @Autowired private StudyProgressApi studyProgressApi;
-    @Autowired private RequestMappingHandlerMapping handlerMapping;
+    // The actuator adds its own handler mapping; this one holds the application controllers.
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlerMapping;
     @MockitoBean private GenerationApi generationApi;
 
     private String ownerToken;
@@ -179,6 +181,23 @@ class AuthorizationMatrixIT {
         check(r, "other", otherToken, r.other(), otherFolderId);
         check(r, "anonymous", null, r.anon(), null);
         check(r, "owner", ownerToken, r.owner(), ownerFolderId);
+    }
+
+    @Test
+    void healthChecksAreAnonymousButOtherActuatorEndpointsAreNot() throws Exception {
+        mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void preflightResponsesAreCacheable() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/set/my")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Access-Control-Max-Age", "3600"));
     }
 
     @Test

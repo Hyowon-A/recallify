@@ -1,5 +1,6 @@
 package com.andy.recallify.shared.security;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.content.api.ContentSetLookupApi;
 import com.andy.recallify.content.service.FlashcardService;
 import com.andy.recallify.content.service.McqService;
@@ -47,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class RequestRateLimitSecurityIT {
+class RequestRateLimitSecurityIT extends PostgresIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
     @Autowired private JwtUtil jwtUtil;

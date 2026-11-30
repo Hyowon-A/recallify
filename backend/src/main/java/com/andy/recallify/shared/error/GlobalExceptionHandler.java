@@ -2,6 +2,7 @@ package com.andy.recallify.shared.error;
 
 import com.andy.recallify.generation.api.GeminiRequestLimitExceededException;
 import com.andy.recallify.generation.api.GenerationDisabledException;
+import com.andy.recallify.generation.api.GenerationFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(GenerationDisabledException.class)
     ResponseEntity<ProblemDetail> generationDisabled(GenerationDisabledException e) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Generation is temporarily unavailable");
+    }
+
+    @ExceptionHandler(GenerationFailedException.class)
+    ResponseEntity<ProblemDetail> generationFailed(GenerationFailedException e) {
+        log.warn("Generation failed ({}): {}", e.kind(), e.getMessage());
+        return switch (e.kind()) {
+            case TIMEOUT -> problem(HttpStatus.GATEWAY_TIMEOUT, "The AI provider took too long. Please try again.");
+            case INVALID_OUTPUT -> problem(HttpStatus.BAD_GATEWAY, "The AI provider returned an unusable result. Please try again.");
+            case PROVIDER_ERROR -> problem(HttpStatus.BAD_GATEWAY, "The AI provider is unavailable. Please try again later.");
+        };
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

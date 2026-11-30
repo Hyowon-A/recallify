@@ -1,5 +1,6 @@
 package com.andy.recallify.content.controller;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.content.model.Flashcard;
 import com.andy.recallify.content.model.Folder;
 import com.andy.recallify.content.model.Mcq;
@@ -49,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class ContentOwnershipIT {
+class ContentOwnershipIT extends PostgresIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtUtil jwtUtil;
     @Autowired private UserRepository userRepository;

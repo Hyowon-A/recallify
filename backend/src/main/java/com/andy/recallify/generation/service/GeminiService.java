@@ -1,5 +1,8 @@
 package com.andy.recallify.generation.service;
 
+import com.andy.recallify.generation.api.GenerationFailedException;
+import com.andy.recallify.generation.api.GenerationFailedException.Kind;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,12 +14,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +44,9 @@ public class GeminiService {
     private static final double DUPLICATE_SIMILARITY_THRESHOLD = 0.80;
     // Target size of one numbered segment the topic planner can point at.
     private static final int SEGMENT_CHARS = 800;
+    // Retry only 429 and 5xx, at most 3 calls in total. Timeouts and bad output are never retried.
+    private static final int MAX_ATTEMPTS = 3;
+    private static final long MAX_RETRY_AFTER_MS = 10_000;
 
     private final String apiKey;
     private final RestClient restClient;
@@ -49,6 +57,8 @@ public class GeminiService {
     private final GeminiRequestLimiter requestLimiter;
     // Run generation batches concurrently; switched off only by GenerationBenchmark to compare.
     boolean parallelBatches = true;
+    // Base delay before the first retry; doubles each time. Tests set it to 0.
+    long retryBackoffMs = 1000;
 
     @Autowired
     public GeminiService(
@@ -167,7 +177,7 @@ public class GeminiService {
                 missing > 0 ? refillMs + "ms (needed " + missing + ")" : "none", msSince(startNs));
 
         if (unique.size() < targetCount) {
-            throw new RuntimeException("Could not generate enough unique MCQs. Needed " + targetCount + ", got " + unique.size());
+            throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Could not generate enough unique MCQs. Needed " + targetCount + ", got " + unique.size());
         }
 
         List<Map<String, Object>> ordered = new ArrayList<>(unique.values());
@@ -424,9 +434,14 @@ public class GeminiService {
     }
 
     private List<Map<String, Object>> parseJsonArray(String rawJson) throws Exception {
-        JsonNode node = MAPPER.readTree(rawJson);
-        if (!node.isArray()) {
-            throw new RuntimeException("Model output is not a JSON array");
+        JsonNode node;
+        try {
+            node = MAPPER.readTree(rawJson);
+        } catch (JsonProcessingException e) {
+            throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Model output is not valid JSON");
+        }
+        if (node == null || !node.isArray()) {
+            throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Model output is not a JSON array");
         }
         return MAPPER.convertValue(node, new TypeReference<>() {});
     }
@@ -552,39 +567,58 @@ public class GeminiService {
                 )
         );
 
-        String response = restClient.post()
-                .uri(apiUrl)
-                .header("x-goog-api-key", apiKey)
-                .body(requestBody)
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, (req, res) -> {
-                    throw new RuntimeException(errorPrefix + ": " + res.getStatusCode().value() + " - " + res.getStatusText());
-                })
-                .body(String.class);
-        if (response == null) {
-            throw new RuntimeException("Empty response from Gemini");
+        String response = null;
+        for (int attempt = 1; response == null; attempt++) {
+            try {
+                response = restClient.post()
+                        .uri(apiUrl)
+                        .header("x-goog-api-key", apiKey)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(String.class);
+            } catch (RestClientResponseException e) {
+                int status = e.getStatusCode().value();
+                boolean retryable = status == 429 || status >= 500;
+                if (!retryable || attempt == MAX_ATTEMPTS) {
+                    throw new GenerationFailedException(Kind.PROVIDER_ERROR, errorPrefix + ": " + status + " after " + attempt + " attempt(s)");
+                }
+                log.warn("Gemini returned {}; retrying (attempt {} of {})", status, attempt + 1, MAX_ATTEMPTS);
+                sleepBeforeRetry(attempt, e);
+            } catch (ResourceAccessException e) {
+                Kind kind = e.getCause() instanceof SocketTimeoutException ? Kind.TIMEOUT : Kind.PROVIDER_ERROR;
+                throw new GenerationFailedException(kind, errorPrefix + ": " + e.getMessage());
+            }
         }
 
-        Map<String, Object> responseMap = MAPPER.readValue(response, Map.class);
-        List<Map<String, Object>> candidates = (List<Map<String, Object>>) responseMap.get("candidates");
-        if (candidates == null || candidates.isEmpty()) {
-            throw new RuntimeException("No candidates returned by Gemini");
+        try {
+            Map<String, Object> responseMap = MAPPER.readValue(response, Map.class);
+            List<Map<String, Object>> candidates = (List<Map<String, Object>>) responseMap.get("candidates");
+            Map<String, Object> content = (Map<String, Object>) candidates.get(0).get("content");
+            List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
+            return parts.get(0).get("text").toString()
+                    .replaceAll("^```json\\s*", "")
+                    .replaceAll("\\s*```$", "")
+                    .trim();
+        } catch (JsonProcessingException | RuntimeException e) {
+            // Missing candidates, content, parts or text, or a body that is not JSON.
+            throw new GenerationFailedException(Kind.INVALID_OUTPUT, errorPrefix + ": unexpected Gemini response shape");
         }
+    }
 
-        Map<String, Object> content = (Map<String, Object>) candidates.get(0).get("content");
-        if (content == null || content.get("parts") == null) {
-            throw new RuntimeException("No content or parts in Gemini response");
+    /** Exponential backoff with jitter; a Retry-After header (seconds) wins, capped. */
+    private void sleepBeforeRetry(int attempt, RestClientResponseException e) {
+        long delay = retryBackoffMs << (attempt - 1);
+        String retryAfter = e.getResponseHeaders() == null ? null : e.getResponseHeaders().getFirst("Retry-After");
+        if (retryAfter != null && retryAfter.matches("\\d+")) {
+            delay = Math.min(Long.parseLong(retryAfter) * 1000, MAX_RETRY_AFTER_MS);
         }
-
-        List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
-        if (parts.isEmpty() || !parts.get(0).containsKey("text")) {
-            throw new RuntimeException("No text found in Gemini response parts");
+        if (delay > 0) delay += java.util.concurrent.ThreadLocalRandom.current().nextLong(retryBackoffMs / 4 + 1);
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new GenerationFailedException(Kind.PROVIDER_ERROR, "Interrupted while waiting to retry");
         }
-
-        return parts.get(0).get("text").toString()
-                .replaceAll("^```json\\s*", "")
-                .replaceAll("\\s*```$", "")
-                .trim();
     }
 
     record TopicChunk(String topic, String text) {
