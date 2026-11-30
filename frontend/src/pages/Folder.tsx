@@ -205,7 +205,7 @@ export default function Folder() {
       <header className="space-y-3">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           Back to folders
@@ -213,7 +213,7 @@ export default function Folder() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="page-title">{folderName}</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-ink-600">
               {visibility} · {totalDecks} {totalDecks === 1 ? "set" : "sets"} · {totalItems} study items
             </p>
           </div>
@@ -221,7 +221,7 @@ export default function Folder() {
             type="button"
             onClick={() => setDeleteOpen(true)}
             disabled={!activeFolderId || isDeleting}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-ink-300 bg-paper px-4 py-2 text-sm font-semibold text-ink-950 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Trash2 aria-hidden className="h-4 w-4" />
             Delete folder

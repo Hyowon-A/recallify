@@ -69,7 +69,7 @@ export default function EditMCQs() {
       <header className="space-y-3">
         <Link
           to={`/sets/${state.meta.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           {t("set.backButton")}
@@ -81,7 +81,7 @@ export default function EditMCQs() {
 
       <section className="surface-card space-y-5 rounded-2xl p-5 sm:p-6">
         <div>
-          <label htmlFor="deck-title" className="mb-2 block text-sm font-semibold text-slate-700">
+          <label htmlFor="deck-title" className="mb-2 block text-sm font-semibold text-ink-700">
             {t("create.title")}
           </label>
           <input
@@ -131,20 +131,20 @@ function QuestionsPreview({
               type="button"
               onClick={() => onDelete(idx)}
               aria-label={`Delete question ${idx + 1}`}
-              className="absolute right-4 top-4 inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-white p-2 text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="absolute right-4 top-4 inline-flex cursor-pointer items-center justify-center rounded-full border border-ink-300 bg-paper p-2 text-ink-950 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
             >
               <Trash2 aria-hidden className="h-4 w-4" />
             </button>
           )}
-          <div className="mb-3 pr-12 font-semibold text-slate-900">
+          <div className="mb-3 pr-12 font-semibold text-ink-900">
             Q{idx + 1}. {q.question}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {q.options.map((o) => (
               <div
                 key={o.id}
-                className={`rounded-xl border px-3 py-2 text-sm text-slate-800 ${
-                  o.correct ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-slate-50"
+                className={`rounded-xl border px-3 py-2 text-sm text-ink-800 ${
+                  o.correct ? "border-accent-300 bg-accent-50" : "border-ink-200 bg-ink-50"
                 }`}
               >
                 <span className="mr-2 font-semibold">{o.id}.</span>
@@ -155,10 +155,10 @@ function QuestionsPreview({
 
           {(q.explanation || q.options.some((o) => o.explanation)) && (
             <details className="mt-3">
-              <summary className="cursor-pointer rounded-full text-sm font-semibold text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">{(t("set.explanation"))}</summary>
+              <summary className="cursor-pointer rounded-full text-sm font-semibold text-ink-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600">{(t("set.explanation"))}</summary>
               <div className="mt-2 space-y-2 text-sm">
                 {q.explanation && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+                  <div className="rounded-xl border border-accent-200 bg-accent-50 p-3 text-accent-800">
                     {q.explanation}
                   </div>
                 )}
@@ -169,8 +169,8 @@ function QuestionsPreview({
                         key={o.id}
                         className={`rounded-xl border p-3 ${
                           o.correct
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-slate-200 bg-slate-50 text-slate-700"
+                            ? "border-accent-200 bg-accent-50 text-accent-800"
+                            : "border-ink-200 bg-ink-50 text-ink-700"
                         }`}
                       >
                         <span className="mr-2 font-semibold">{o.id}.</span>

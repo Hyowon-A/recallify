@@ -322,8 +322,8 @@ export default function Set() {
           <ErrorState message={err} />
         ) : (
           <div aria-busy="true" className="space-y-6">
-            <div className="h-24 rounded-2xl bg-slate-200/70 motion-safe:animate-pulse" />
-            <div className="h-72 rounded-2xl bg-slate-200/70 motion-safe:animate-pulse" />
+            <div className="h-24 rounded-2xl bg-ink-200/70 motion-safe:animate-pulse" />
+            <div className="h-72 rounded-2xl bg-ink-200/70 motion-safe:animate-pulse" />
             <SkeletonGrid count={4} />
           </div>
         )}
@@ -369,7 +369,7 @@ export default function Set() {
       {/* Score chart only for MCQ */}
       {meta.type === "MCQ" && (
         <section className="surface-card rounded-2xl p-6">
-          <h2 className="mb-4 text-lg font-bold text-slate-900">
+          <h2 className="mb-4 text-lg font-bold text-ink-900">
             {t("set.score")}
           </h2>
           {scores.length > 0 ? (
@@ -384,14 +384,14 @@ export default function Set() {
                     data={chartData}
                     margin={{ top: 20, right: 30, left: 10, bottom: 5 }}
                   >
-                    <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
-                    <XAxis dataKey="date" tick={{ fill: "#475569" }} />
-                    <YAxis allowDecimals={false} tick={{ fill: "#475569" }} />
-                    <Tooltip />
+                    <CartesianGrid stroke="rgb(var(--ink-200))" strokeDasharray="3 3" />
+                    <XAxis dataKey="date" tick={{ fill: "rgb(var(--ink-600))" }} />
+                    <YAxis allowDecimals={false} tick={{ fill: "rgb(var(--ink-600))" }} />
+                    <Tooltip contentStyle={{ background: "rgb(var(--paper))", borderColor: "rgb(var(--ink-200))" }} />
                     <Line
                       type="monotone"
                       dataKey="score"
-                      stroke="#059669"
+                      stroke="rgb(var(--accent-600))"
                       strokeWidth={3}
                       activeDot={{ r: 8 }}
                     />
@@ -400,7 +400,7 @@ export default function Set() {
               </div>
             </>
           ) : (
-            <div className="text-sm text-slate-600">{t("set.noAttempt")}</div>
+            <div className="text-sm text-ink-600">{t("set.noAttempt")}</div>
           )}
         </section>
       )}
@@ -447,7 +447,7 @@ function MetaHeader({
     <header className="space-y-3">
       <Link
         to={meta.folderPublicId ? `/folders/${meta.folderPublicId}` : "/dashboard"}
-        className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" />
         {t("set.backButton")}
@@ -455,14 +455,14 @@ function MetaHeader({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-title">{meta.title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-600">
             <span>
               {!isEnglish
                 ? `${meta.count}${unit}`
                 : `${meta.count} ${unit}${meta.count !== 1 ? "s" : ""}`}
             </span>
             {meta.isPublic ? (
-              <span className="font-semibold text-emerald-700">
+              <span className="font-semibold text-accent-700">
                 {t("set.visibility.public")}
               </span>
             ) : (
@@ -470,13 +470,13 @@ function MetaHeader({
             )}
             {meta.isOwner && (
               <>
-                <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+                <span className="rounded-full ring-1 ring-inset ring-ink-300 px-3 py-1 text-xs font-semibold text-ink-700">
                   {t("set.status.new")} {meta.newC}
                 </span>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                <span className="rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold text-accent-900">
                   {t("set.status.learn")} {meta.learn}
                 </span>
-                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
+                <span className="rounded-full bg-accent-700 px-3 py-1 text-xs font-semibold text-paper">
                   {t("set.status.due")} {meta.due}
                 </span>
               </>
@@ -496,7 +496,7 @@ function MetaHeader({
               type="button"
               onClick={onDelete}
               aria-label="Delete set"
-              className="inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-white p-2.5 text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="inline-flex cursor-pointer items-center justify-center rounded-full border border-ink-300 bg-paper p-2.5 text-ink-950 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
             >
               <Trash2 aria-hidden className="h-4 w-4" />
             </button>
@@ -525,7 +525,7 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
     <div className="space-y-4">
       {questions.map((q, idx) => (
         <section key={q.id} className="surface-card rounded-2xl p-6">
-          <h2 className="mb-4 font-bold text-slate-900">
+          <h2 className="mb-4 font-bold text-ink-900">
             Q{idx + 1}. {q.question}
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -534,15 +534,15 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
                 key={o.id}
                 className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
                   o.correct
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "border-slate-200 bg-white text-slate-700"
+                    ? "border-accent-300 bg-accent-50 text-accent-900"
+                    : "border-ink-200 bg-paper text-ink-700"
                 }`}
               >
                 <span className="font-bold">{o.id}.</span>
                 <span className="flex-1">{o.option}</span>
                 {o.correct && (
                   <>
-                    <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" />
                     <span className="sr-only">Correct answer</span>
                   </>
                 )}
@@ -551,13 +551,13 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
           </div>
 
           {(q.explanation || q.options.some((o) => o.explanation)) && (
-            <details className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
-              <summary className="cursor-pointer rounded-full text-sm font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+            <details className="mt-4 rounded-xl border border-ink-200 bg-paper px-4 py-3">
+              <summary className="cursor-pointer rounded-full text-sm font-semibold text-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600">
                 {t("set.explanation")}
               </summary>
               <div className="mt-3 space-y-2 text-sm">
                 {q.explanation && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
+                  <div className="rounded-xl border border-accent-200 bg-accent-50 p-3 text-accent-900">
                     {q.explanation}
                   </div>
                 )}
@@ -568,8 +568,8 @@ function QuestionsPreview({ questions }: { questions: Question[] }) {
                         key={o.id}
                         className={`rounded-xl border p-3 ${
                           o.correct
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                            : "border-slate-200 bg-slate-50 text-slate-700"
+                            ? "border-accent-200 bg-accent-50 text-accent-900"
+                            : "border-ink-200 bg-ink-50 text-ink-700"
                         }`}
                       >
                         <span className="mr-2 font-bold">{o.id}.</span>
@@ -596,17 +596,17 @@ function FlashcardsPreview({ cards }: { cards: Flashcard[] }) {
             {t("set.card")} {idx + 1}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+            <div className="rounded-xl border border-ink-200 bg-paper p-4">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-500">
                 {t("set.front")}{" "}
               </div>
-              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.front}</div>
+              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.front}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+            <div className="rounded-xl border border-ink-200 bg-paper p-4">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-500">
                 {t("set.back")}{" "}
               </div>
-              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.back}</div>
+              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.back}</div>
             </div>
           </div>
         </section>

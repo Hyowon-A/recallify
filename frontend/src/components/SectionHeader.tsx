@@ -19,13 +19,13 @@ export default function SectionHeader({
         <p className="eyebrow">
           {eyebrow}
         </p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-slate-950">{title}</h2>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-ink-950">{title}</h2>
       </div>
       {onAdd && (
         <button
           onClick={onAdd}
           disabled={disabled}
-          className="btn-ghost bg-white ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-ghost bg-paper ring-1 ring-ink-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {t("sectionHeader.add")}
         </button>

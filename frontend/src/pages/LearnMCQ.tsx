@@ -196,16 +196,16 @@ export default function LearnMCQ() {
   }
 
   const base =
-    "flex w-full items-center justify-between gap-3 rounded-xl border px-5 py-4 text-left text-base font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+    "flex w-full items-center justify-between gap-3 rounded-xl border px-5 py-4 text-left text-base font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600";
   const styleFor = (id: string) => {
     if (!revealed)
       return selected === id
-        ? `${base} border-emerald-400 bg-emerald-50 text-emerald-900`
-        : `${base} border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50`;
-    if (id === correctId) return `${base} border-emerald-400 bg-emerald-50 text-emerald-900`;
+        ? `${base} border-accent-400 bg-accent-50 text-accent-900`
+        : `${base} border-ink-200 text-ink-700 hover:border-accent-300 hover:bg-accent-50/50`;
+    if (id === correctId) return `${base} border-accent-400 bg-accent-50 text-accent-900`;
     if (id === selected && id !== correctId)
-      return `${base} border-rose-300 bg-rose-50 text-rose-900`;
-    return `${base} border-slate-200 text-slate-500`;
+      return `${base} border-ink-950 bg-ink-100 text-ink-950 line-through decoration-2`;
+    return `${base} border-ink-200 text-ink-500`;
   };
 
   // --- Render
@@ -255,7 +255,7 @@ export default function LearnMCQ() {
       />
 
       <div className="surface-card rounded-2xl p-6 md:p-8">
-        <h2 className="mb-6 text-xl font-bold text-slate-950 md:text-2xl">
+        <h2 className="mb-6 text-xl font-bold text-ink-950 md:text-2xl">
           Q{index + 1}. {q.question}
         </h2>
 
@@ -295,8 +295,8 @@ export default function LearnMCQ() {
         {revealed && q && (
           <div className="mt-4 space-y-3">
             {/* Correct answer explanation */}
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-800">
-              <div className="mb-1 flex items-center gap-2 font-bold text-emerald-800">
+            <div className="rounded-xl border border-accent-200 bg-accent-50 p-4 text-sm text-ink-800">
+              <div className="mb-1 flex items-center gap-2 font-bold text-accent-800">
                 <Check aria-hidden className="h-4 w-4" />
                 Correct Answer
               </div>
@@ -304,15 +304,15 @@ export default function LearnMCQ() {
                 <span className="font-semibold">{q.options.find(o => o.correct)?.id}.</span>{" "}
                 {q.options.find(o => o.correct)?.option}
               </div>
-              <div className="mt-2 text-emerald-900">
+              <div className="mt-2 text-accent-900">
                 {q.options.find(o => o.correct)?.explanation || q.explanation || "This is the correct choice."}
               </div>
             </div>
 
             {/* Wrong choice explanation (only if user picked incorrectly) */}
             {selected && selected !== correctId && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-slate-800">
-                <div className="mb-1 flex items-center gap-2 font-bold text-rose-800">
+              <div className="rounded-xl border border-ink-300 bg-ink-100 p-4 text-sm text-ink-800">
+                <div className="mb-1 flex items-center gap-2 font-bold text-ink-950">
                   <X aria-hidden className="h-4 w-4" />
                   Your Answer
                 </div>
@@ -320,7 +320,7 @@ export default function LearnMCQ() {
                   <span className="font-semibold">{q.options.find(o => o.id === selected)?.id}.</span>{" "}
                   {q.options.find(o => o.id === selected)?.option}
                 </div>
-                <div className="mt-2 text-rose-900">
+                <div className="mt-2 text-ink-950">
                   {q.options.find(o => o.id === selected)?.explanation || "This option is incorrect."}
                 </div>
               </div>
@@ -335,9 +335,9 @@ export default function LearnMCQ() {
                 key={btn.grade}
                 type="button"
                 onClick={() => handleGrade(btn.grade)}
-                className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="rounded-xl border border-ink-200 bg-paper px-2 py-3 text-sm font-semibold text-ink-700 transition-colors hover:border-accent-300 hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
               >
-                {btn.label} <span className="ml-1 text-xs font-medium text-slate-500">({btn.intervalText})</span>
+                {btn.label} <span className="ml-1 text-xs font-medium text-ink-500">({btn.intervalText})</span>
               </button>
             ))}
           </div>
@@ -373,7 +373,7 @@ function Header({
         </Link>
         <div className="min-w-0">
           <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
-          <p className="text-sm text-slate-500">{total > 0 ? `${total} questions` : "—"}</p>
+          <p className="text-sm text-ink-500">{total > 0 ? `${total} questions` : "—"}</p>
         </div>
       </div>
 
@@ -384,14 +384,14 @@ function Header({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={index}
-          className="h-2 w-full rounded-full bg-slate-200"
+          className="h-2 w-full rounded-full bg-ink-200"
         >
           <div
-            className="h-full rounded-full bg-emerald-500"
+            className="h-full rounded-full bg-accent-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="w-24 text-right text-sm font-semibold text-slate-600">
+        <div className="w-24 text-right text-sm font-semibold text-ink-600">
           {total > 0 ? `${index} / ${total}` : ""}
         </div>
       </div>

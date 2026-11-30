@@ -124,7 +124,7 @@ export default function Dashboard() {
             Dashboard
           </h1>
           {!isLoading && !error && (
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-ink-600">
               {totalFolders} {totalFolders === 1 ? "folder" : "folders"} ·{" "}
               {totalSets} {totalSets === 1 ? "set" : "sets"}
             </p>
@@ -154,7 +154,7 @@ export default function Dashboard() {
             <div>
               <label
                 htmlFor="folder-title"
-                className="text-sm font-semibold text-slate-800"
+                className="text-sm font-semibold text-ink-800"
               >
                 Folder title
               </label>
@@ -164,7 +164,7 @@ export default function Dashboard() {
                   autoFocus
                   value={folderTitle}
                   onChange={(e) => setFolderTitle(e.target.value)}
-                  placeholder="e.g. Biology 101"
+                  placeholder="e.g. Data Structures"
                   aria-invalid={createError ? true : undefined}
                   aria-describedby={createError ? "folder-create-error" : undefined}
                   className="w-full bg-transparent outline-none"
@@ -178,7 +178,7 @@ export default function Dashboard() {
             <p
               id="folder-create-error"
               role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              className="mt-4 rounded-xl border border-ink-300 bg-ink-100 px-3 py-2 text-sm text-ink-950"
             >
               {createError}
             </p>
@@ -217,7 +217,7 @@ export default function Dashboard() {
             body="Folders group your MCQ and flashcard sets. Create one to start generating study material."
           >
             {!isCreateOpen && (
-              <button type="button" onClick={openCreate} className="btn-ghost mt-2 bg-white ring-1 ring-slate-200">
+              <button type="button" onClick={openCreate} className="btn-ghost mt-2 bg-paper ring-1 ring-ink-200">
                 <Plus aria-hidden className="h-4 w-4" />
                 New folder
               </button>

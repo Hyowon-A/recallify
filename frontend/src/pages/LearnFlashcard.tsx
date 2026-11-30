@@ -193,13 +193,13 @@ export default function LearnFlashcard() {
       />
 
       <div className="surface-card rounded-2xl p-6 md:p-8">
-        <h2 className="mb-4 text-xl font-bold text-slate-950 md:text-2xl">{(t("set.card"))} {index + 1}</h2>
+        <h2 className="mb-4 text-xl font-bold text-ink-950 md:text-2xl">{(t("set.card"))} {index + 1}</h2>
 
         {/* card body */}
-        <div className="min-h-[160px] space-y-4 rounded-xl border border-slate-200 bg-white p-6 md:p-10">
-          <div className="whitespace-pre-wrap text-lg font-bold text-slate-900">{card.front}</div>
+        <div className="min-h-[160px] space-y-4 rounded-xl border border-ink-200 bg-paper p-6 md:p-10">
+          <div className="whitespace-pre-wrap text-lg font-bold text-ink-900">{card.front}</div>
           {revealed && (
-            <div className="whitespace-pre-wrap rounded-xl bg-emerald-50 px-4 py-3 text-lg font-medium text-emerald-900">{card.back}</div>
+            <div className="whitespace-pre-wrap rounded-xl bg-accent-50 px-4 py-3 text-lg font-medium text-accent-900">{card.back}</div>
           )}
         </div>
 
@@ -222,10 +222,10 @@ export default function LearnFlashcard() {
                   key={btn.grade}
                   type="button"
                   onClick={() => handleGrade(btn.grade)}
-                  className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="rounded-xl border border-ink-200 bg-paper px-2 py-3 text-sm font-semibold text-ink-700 transition-colors hover:border-accent-300 hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                   title={`Grade ${btn.grade}`}
                 >
-                  {btn.label} <span className="ml-1 text-xs font-medium text-slate-500">({btn.intervalText})</span>
+                  {btn.label} <span className="ml-1 text-xs font-medium text-ink-500">({btn.intervalText})</span>
                 </button>
               ))}
             </div>
@@ -263,7 +263,7 @@ function Header({
         </Link>
         <div className="min-w-0">
           <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
-          <p className="text-sm text-slate-500">{total > 0 ? `${total} cards` : "—"}</p>
+          <p className="text-sm text-ink-500">{total > 0 ? `${total} cards` : "—"}</p>
         </div>
       </div>
 
@@ -274,14 +274,14 @@ function Header({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={index}
-          className="h-2 w-full rounded-full bg-slate-200"
+          className="h-2 w-full rounded-full bg-ink-200"
         >
           <div
-            className="h-full rounded-full bg-emerald-500"
+            className="h-full rounded-full bg-accent-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="w-24 text-right text-sm font-semibold text-slate-600">
+        <div className="w-24 text-right text-sm font-semibold text-ink-600">
           {total > 0 ? `${index} / ${total}` : ""}
         </div>
       </div>

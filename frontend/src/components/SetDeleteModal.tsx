@@ -47,16 +47,16 @@ export default function SetDeleteModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-slate-950/50 ${open ? "grid" : "hidden"}`}
+      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-ink-950/50 ${open ? "grid" : "hidden"}`}
     >
-      <div className="surface-card relative w-full max-w-md rounded-2xl bg-white p-6 sm:p-8">
-        <div className="grid h-11 w-11 place-items-center rounded-xl bg-red-100 text-red-700">
+      <div className="surface-card relative w-full max-w-md rounded-2xl bg-paper p-6 sm:p-8">
+        <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink-100 text-ink-950">
           <Trash2 aria-hidden className="h-5 w-5" />
         </div>
-        <h2 id="delete-title" className="mt-4 text-xl font-bold tracking-tight text-slate-950">
+        <h2 id="delete-title" className="mt-4 text-xl font-bold tracking-tight text-ink-950">
           Delete {itemName}?
         </h2>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-600">
           {description ??
             `This action cannot be undone. All questions and progress in ${itemName} will be permanently removed.`}
         </p>
@@ -72,7 +72,7 @@ export default function SetDeleteModal({
             ref={deleteBtnRef}
             onClick={onDelete}
             disabled={loading}
-            className="ml-2 inline-flex cursor-pointer items-center justify-center rounded-full bg-red-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ml-2 inline-flex cursor-pointer items-center justify-center rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Deleting…" : "Delete"}
           </button>

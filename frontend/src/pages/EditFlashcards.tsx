@@ -68,7 +68,7 @@ export default function EditFlashcards() {
       <header className="space-y-3">
         <Link
           to={`/sets/${state.meta.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           {t("set.backButton")}
@@ -80,7 +80,7 @@ export default function EditFlashcards() {
 
       <section className="surface-card space-y-5 rounded-2xl p-5 sm:p-6">
         <div>
-          <label htmlFor="deck-title" className="mb-2 block text-sm font-semibold text-slate-700">
+          <label htmlFor="deck-title" className="mb-2 block text-sm font-semibold text-ink-700">
             {t("create.title")}
           </label>
           <input
@@ -130,20 +130,20 @@ function FlashcardsPreview({
               type="button"
               onClick={() => onDelete(idx)}
               aria-label={`Delete card ${idx + 1}`}
-              className="absolute right-4 top-4 inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-white p-2 text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="absolute right-4 top-4 inline-flex cursor-pointer items-center justify-center rounded-full border border-ink-300 bg-paper p-2 text-ink-950 transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
             >
               <Trash2 aria-hidden className="h-4 w-4" />
             </button>
           )}
-          <div className="mb-3 pr-12 text-sm font-semibold text-slate-600">{(t("set.card"))} {idx + 1}</div>
+          <div className="mb-3 pr-12 text-sm font-semibold text-ink-600">{(t("set.card"))} {idx + 1}</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-600">{(t("set.front"))}</div>
-              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.front}</div>
+            <div className="rounded-xl border border-ink-200 bg-ink-50 p-3">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-600">{(t("set.front"))}</div>
+              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.front}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-600">{(t("set.back"))}</div>
-              <div className="whitespace-pre-wrap text-sm text-slate-800">{c.back}</div>
+            <div className="rounded-xl border border-ink-200 bg-ink-50 p-3">
+              <div className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-ink-600">{(t("set.back"))}</div>
+              <div className="whitespace-pre-wrap text-sm text-ink-800">{c.back}</div>
             </div>
           </div>
         </div>
