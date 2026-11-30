@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class AuthorizationMatrixIT {
+class AuthorizationMatrixIT extends PostgresIT {
     /** Owner-only data is invisible to others (404) or read-only (403). OK = any status except 401/403/404. */
     static final int OK = -1;
 

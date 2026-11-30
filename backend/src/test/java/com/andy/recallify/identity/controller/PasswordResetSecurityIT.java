@@ -1,5 +1,6 @@
 package com.andy.recallify.identity.controller;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.identity.model.PasswordResetCode;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.PasswordResetCodeRepository;
@@ -42,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class PasswordResetSecurityIT {
+class PasswordResetSecurityIT extends PostgresIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordResetCodeRepository passwordResetCodeRepository;

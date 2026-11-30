@@ -1,5 +1,6 @@
 package com.andy.recallify.identity.controller;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.UserRepository;
 import com.andy.recallify.identity.service.UserService;
@@ -27,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class SignupMassAssignmentIT {
+class SignupMassAssignmentIT extends PostgresIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
 

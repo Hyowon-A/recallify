@@ -1,5 +1,6 @@
 package com.andy.recallify.content.controller;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.content.model.Folder;
 import com.andy.recallify.content.model.Set;
 import com.andy.recallify.content.repository.FolderRepository;
@@ -34,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class SetMetadataAuthorizationIT {
+class SetMetadataAuthorizationIT extends PostgresIT {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtUtil jwtUtil;
     @Autowired private UserRepository userRepository;

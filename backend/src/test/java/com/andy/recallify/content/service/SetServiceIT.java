@@ -1,5 +1,6 @@
 package com.andy.recallify.content.service;
 
+import com.andy.recallify.PostgresIT;
 import com.andy.recallify.content.model.Folder;
 import com.andy.recallify.content.model.Set;
 import com.andy.recallify.content.repository.FolderRepository;
@@ -10,8 +11,10 @@ import com.andy.recallify.identity.service.IdentityUserLookupService;
 import com.andy.recallify.study.service.StudyProgressService;
 import com.andy.recallify.identity.model.User;
 import com.andy.recallify.identity.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -23,15 +26,22 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Import({SetService.class, IdentityUserLookupService.class, StudyProgressService.class})
-class SetServiceIT {
+class SetServiceIT extends PostgresIT {
 
     @Autowired private SetService setService;
     @Autowired private UserRepository userRepository;
     @Autowired private FolderRepository folderRepository;
     @Autowired private SetRepository setRepository;
     @Autowired private PlatformTransactionManager transactionManager;
+
+    // This test commits, and the Postgres container is shared by every IT: remove its user (the schema cascades).
+    @AfterEach
+    void cleanUp() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> userRepository.deleteAll());
+    }
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
