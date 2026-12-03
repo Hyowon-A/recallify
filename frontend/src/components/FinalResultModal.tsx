@@ -49,28 +49,28 @@ export default function FinalResultModal({
         event.preventDefault();
         backToSet();
       }}
-      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-slate-950/50 ${open ? "grid" : "hidden"}`}
+      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-ink-950/50 ${open ? "grid" : "hidden"}`}
     >
       <div
-        className="surface-card w-full max-w-sm rounded-2xl bg-white p-6 text-center"
+        className="surface-card w-full max-w-sm rounded-2xl bg-paper p-6 text-center"
       >
         <span className="icon-tile mx-auto mb-4">
           <PartyPopper aria-hidden className="h-5 w-5" />
         </span>
-        <h2 id="final-result-title" className="mb-4 text-2xl font-bold text-slate-950">
-          {mode === "MCQ" ? "Quiz Complete!" : "Session Complete!"}
+        <h2 id="final-result-title" className="mb-4 text-2xl font-bold text-ink-950">
+          {mode === "MCQ" ? "Quiz complete" : "Review complete"}
         </h2>
 
         {mode === "MCQ" ? (
           <>
-            <p className="mb-2 text-lg font-bold text-slate-900">
-              Your Score: {correct} / {total}
+            <p className="mb-2 text-lg font-bold text-ink-900">
+              Score: {correct} / {total}
             </p>
-            <p className="mb-6 text-slate-600">{scorePercent}% correct</p>
+            <p className="mb-6 text-ink-600">{scorePercent}% correct</p>
           </>
         ) : (
-          <p className="mb-6 text-slate-600">
-            You reviewed all <span className="font-bold text-slate-900">{total}</span> cards
+          <p className="mb-6 text-ink-600">
+            You reviewed all <span className="font-bold text-ink-900">{total}</span> cards
           </p>
         )}
 
@@ -80,7 +80,7 @@ export default function FinalResultModal({
           onClick={backToSet}
           className="btn-primary"
         >
-          Back to the Set
+          Back to set
         </button>
       </div>
     </dialog>

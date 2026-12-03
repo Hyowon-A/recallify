@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { X } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import SetDeleteModal from "./SetDeleteModal";
 
 export default function ProfileModal({
@@ -28,16 +27,15 @@ export default function ProfileModal({
   const [newPwError, setNewPwError] = useState("");
   const [confirmPwError, setConfirmPwError] = useState("");
   const [nameError, setNameError] = useState("");
+  const [formError, setFormError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)\S{10,}$/;
-
-  const { t } = useTranslation();
   const fieldCls =
-    "field-shell h-12 w-full rounded-xl px-4 text-base text-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500";
+    "field-shell h-12 w-full rounded-xl px-4 text-base text-ink-900 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500";
 
   // Clear field-specific errors as user types
   const onNameChange = (v: string) => {
@@ -128,6 +126,7 @@ export default function ProfileModal({
       return;
     }
 
+    setFormError("");
     const res = await fetchWithAuth(`${API_BASE_URL}/user/edit`, {
       method: "PUT",
       body: JSON.stringify(body),
@@ -140,10 +139,10 @@ export default function ProfileModal({
         if (data.detail.toLowerCase().includes("password")) {
           setCurrentPwError(data.detail);
         } else {
-          alert(data.detail);
+          setFormError(data.detail);
         }
       } else {
-        alert("Something went wrong. Please try again.");
+        setFormError("Something went wrong. Please try again.");
       }
       return;
     }
@@ -169,8 +168,6 @@ export default function ProfileModal({
     setConfirmPwError("");
 
     closeModal();
-
-    alert("Profile updated");
   }
 
   async function handleDelete() {
@@ -181,7 +178,7 @@ export default function ProfileModal({
       if (!res.ok) throw new Error();
       onLogout(); // clears local tokens; its server logout call fails harmlessly
     } catch {
-      setDeleteError(t("profile.deleteFailed"));
+      setDeleteError("Could not delete your account. Please try again.");
     } finally {
       setDeleting(false);
     }
@@ -194,6 +191,7 @@ export default function ProfileModal({
 
   // Revert unsaved edits and leave edit mode.
   function resetEdits() {
+        setFormError("");
         // Clear password fields
         setCurrentPassword("");
         setNewPassword("");
@@ -229,37 +227,37 @@ export default function ProfileModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) closeModal();
       }}
-      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-slate-950/50 ${open ? "grid" : "hidden"}`}
+      className={`modal-layer fixed inset-0 m-0 h-full w-full max-h-none max-w-none place-items-center border-0 bg-transparent p-4 backdrop:bg-ink-950/50 ${open ? "grid" : "hidden"}`}
     >
-      <div className="surface-card relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 sm:p-8">
+      <div className="surface-card relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-paper p-6 sm:p-8">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id="profile-title" className="text-2xl font-bold tracking-tight text-slate-950">{(t("profile.profile"))}</h2>
-          <button type="button" aria-label="Close" onClick={closeModal} className="btn-ghost !px-3 shrink-0">
-            <X aria-hidden className="h-4 w-4" />
+          <h2 id="profile-title" className="text-2xl font-bold tracking-tight text-ink-950">Profile</h2>
+          <button type="button" aria-label="Close" onClick={closeModal} className="btn-close">
+            <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
 
         <div className="flex items-center justify-center mb-4">
-          <div aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-emerald-700 text-2xl font-bold text-white">
+          <div aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-accent-700 text-2xl font-bold text-paper">
             {name?.[0]?.toUpperCase() ?? "U"}
           </div>
         </div>
 
         {/* --- Name --- */}
         <div>
-          <label htmlFor="pf-name" className="mb-1.5 block text-sm font-semibold text-slate-800">{(t("profile.name"))}</label>
+          <label htmlFor="pf-name" className="mb-1.5 block text-sm font-semibold text-ink-800">Name</label>
           <input id="pf-name"
             disabled={!editable}
             className={fieldCls}
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
           />
-          {nameError && <p role="alert" className="mt-1.5 text-sm text-red-700">{nameError}</p>}
+          {nameError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{nameError}</p>}
         </div>
 
         {/* --- Email --- */}
         <div>
-          <label htmlFor="pf-email" className="mb-1.5 mt-4 block text-sm font-semibold text-slate-800">{(t("profile.email"))}</label>
+          <label htmlFor="pf-email" className="mb-1.5 mt-4 block text-sm font-semibold text-ink-800">Email</label>
           <input id="pf-email"
             disabled
             type="email"
@@ -272,59 +270,69 @@ export default function ProfileModal({
         {editable && (
           <div className="mt-4 space-y-3">
             <div>
-              <label htmlFor="pf-cur" className="mb-1.5 block text-sm font-semibold text-slate-800">{(t("profile.currentPw"))}</label>
+              <label htmlFor="pf-cur" className="mb-1.5 block text-sm font-semibold text-ink-800">Current password</label>
               <input id="pf-cur"
                 type="password"
                 className={fieldCls}
                 value={currentPassword}
                 onChange={(e) => onCurrentPwChange(e.target.value)}
               />
-              {currentPwError && <p role="alert" className="mt-1.5 text-sm text-red-700">{currentPwError}</p>}
+              {currentPwError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{currentPwError}</p>}
             </div>
             <div>
-              <label htmlFor="pf-new" className="mb-1.5 block text-sm font-semibold text-slate-800">{(t("profile.newPw"))}</label>
+              <label htmlFor="pf-new" className="mb-1.5 block text-sm font-semibold text-ink-800">New password</label>
               <input id="pf-new"
                 type="password"
                 className={fieldCls}
                 value={newPassword}
                 onChange={(e) => onNewPwChange(e.target.value)}
               />
-              {newPwError && <p role="alert" className="mt-1.5 text-sm text-red-700">{newPwError}</p>}
+              {newPwError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{newPwError}</p>}
             </div>
             <div>
-              <label htmlFor="pf-conf" className="mb-1.5 block text-sm font-semibold text-slate-800">{(t("profile.confirmNewPw"))}</label>
+              <label htmlFor="pf-conf" className="mb-1.5 block text-sm font-semibold text-ink-800">Confirm new password</label>
               <input id="pf-conf"
                 type="password"
                 className={fieldCls}
                 value={confirmPassword}
                 onChange={(e) => onConfirmPwChange(e.target.value)}
               />
-              {confirmPwError && <p role="alert" className="mt-1.5 text-sm text-red-700">{confirmPwError}</p>}
+              {confirmPwError && <p role="alert" className="mt-1.5 text-sm text-ink-950">{confirmPwError}</p>}
             </div>
           </div>
         )}
 
+        {formError && (
+          <p role="alert" className="mt-6 rounded-xl border border-ink-300 bg-ink-100 px-3 py-2 text-sm text-ink-950">
+            {formError}
+          </p>
+        )}
+
         {/* --- Footer Buttons --- */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onLogout}
-            className="btn-ghost !px-3 !text-emerald-700"
-          >
-            {(t("profile.logout"))}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteOpen(true)}
-            className="btn-ghost !px-3 !text-red-700"
-          >
-            {t("profile.deleteAccount")}
-          </button>
+          {!editable && (
+            <>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="btn-ghost !px-3 !text-accent-700"
+              >
+                Log out
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(true)}
+                className="btn-ghost !px-3 !text-ink-950"
+              >
+                Delete account
+              </button>
+            </>
+          )}
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {editable && (
               <button type="button" onClick={resetEdits} className="btn-ghost">
-                {(t("profile.cancel"))}
+                Cancel
               </button>
             )}
 
@@ -334,15 +342,15 @@ export default function ProfileModal({
                 onClick={handleSubmit}
                 className="btn-primary"
               >
-                {(t("profile.save"))}
+                Save
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setEditable(true)}
-                className="btn-primary"
+                className="btn-ghost !px-3"
               >
-                {(t("profile.edit"))}
+                Edit
               </button>
             )}
           </div>
@@ -350,8 +358,8 @@ export default function ProfileModal({
       </div>
       <SetDeleteModal
         open={deleteOpen}
-        itemName={t("profile.deleteItem")}
-        description={deleteError || t("profile.deleteConfirm")}
+        itemName="your account"
+        description={deleteError || "Permanently delete your account and all your folders, sets and progress? This cannot be undone."}
         loading={deleting}
         onDelete={handleDelete}
         onClose={closeDeleteConfirm}

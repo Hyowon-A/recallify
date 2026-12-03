@@ -7,8 +7,7 @@ import Folder from "./pages/Folder";
 import LearnMCQ from "./pages/LearnMCQ";
 import LearnFlashcard from "./pages/LearnFlashcard";
 import Set from "./pages/Set";
-import EditMCQs from "./pages/EditMCQs";
-import EditFlashcards from "./pages/EditFlashcards";
+import EditSet from "./pages/EditSet";
 import Privacy from "./pages/Privacy";
 import AuthModal from "./components/AuthModal";
 import ProfileModal from "./components/ProfileModal";
@@ -186,7 +185,7 @@ export default function App() {
             path="/sets/:setId/MCQ/edit"
             element={
               <Protected user={user} authReady={authReady}>
-                <EditMCQs />
+                <EditSet />
               </Protected>
             }
           />
@@ -194,7 +193,7 @@ export default function App() {
             path="/sets/:setId/Flashcard/edit"
             element={
               <Protected user={user} authReady={authReady}>
-                <EditFlashcards />
+                <EditSet />
               </Protected>
             }
           />

@@ -1,33 +1,21 @@
-import { useTranslation } from "react-i18next";
+import { Plus } from "lucide-react";
 
 export default function SectionHeader({
   title,
   onAdd,
   disabled,
-  eyebrow = "Decks",
 }: {
   title: string;
   onAdd?: () => void;
   disabled?: boolean;
-  eyebrow?: string;
 }) {
-  const { t } = useTranslation();
-
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p className="eyebrow">
-          {eyebrow}
-        </p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-slate-950">{title}</h2>
-      </div>
+      <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-950">{title}</h2>
       {onAdd && (
-        <button
-          onClick={onAdd}
-          disabled={disabled}
-          className="btn-ghost bg-white ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {t("sectionHeader.add")}
+        <button type="button" onClick={onAdd} disabled={disabled} className="btn-outline">
+          <Plus aria-hidden className="h-4 w-4" />
+          New set
         </button>
       )}
     </div>

@@ -6,20 +6,16 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --bg: #f3f7f2;
-  --border: #e2e8f0;
-  --text: #12211c;
+  color-scheme: light dark;
+  --bg: rgb(var(--ink-50));
+  --border: rgb(var(--ink-200));
+  --text: rgb(var(--ink-950));
 }
 
 html,
 body,
 #root {
   min-height: 100%;
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 body {
@@ -42,46 +38,57 @@ textarea {
 }
 
 ::selection {
-  background: rgba(13, 154, 107, 0.18);
+  background: rgb(var(--accent-500) / 0.18);
 }
 
 .surface-card {
-  background: #fff;
+  background: rgb(var(--paper));
   border: 1px solid var(--border);
 }
 
 .field-shell {
   border: 1px solid var(--border);
-  background: #fff;
+  background: rgb(var(--paper));
 }
 
 .field-shell:focus-within {
-  border-color: rgba(13, 154, 107, 0.48);
+  border-color: rgb(var(--accent-500) / 0.48);
   box-shadow:
-    0 0 0 4px rgba(13, 154, 107, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 0 0 4px rgb(var(--accent-500) / 0.12),
+    inset 0 1px 0 rgb(var(--paper) / 0.8);
 }
 
 /* Shared controls: same look as the landing page buttons and headings. */
 @layer components {
   .btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-900;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-900 px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-accent-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink-900;
   }
 
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-white/80 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-ink-700 transition-colors hover:bg-paper/80 hover:text-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600;
+  }
+
+  /* Secondary and destructive actions: a quiet outlined pill. */
+  .btn-outline {
+    @apply btn-ghost bg-paper ring-1 ring-inset ring-ink-300 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Icon-only close button in dialog headers. */
+  .btn-close {
+    @apply -mr-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* "Back to ..." link above a page title. */
+  .back-link {
+    @apply inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-accent-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600;
   }
 
   .page-title {
-    @apply text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-[-0.02em] text-slate-950 md:text-4xl;
-  }
-
-  .eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.18em] text-emerald-700;
+    @apply text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-[-0.02em] text-ink-950 md:text-4xl;
   }
 
   .icon-tile {
-    @apply grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-800;
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent-100 text-accent-800;
   }
 }
 

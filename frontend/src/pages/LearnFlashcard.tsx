@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import FinalResultModal from "../components/FinalResultModal";
 import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError, responseError } from "../error";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import StudyHeader from "../components/StudyHeader";
 import { estimateNextInterval, isStudyableSrsState } from "../srs";
 
 type Flashcard = { id: string; front: string; back: string; interval_hours: number; ef: number; repetitions: number; srsType: string};
@@ -27,7 +26,7 @@ export default function LearnFlashcard() {
   const [cards, setCards] = useState<Flashcard[] | null>(
     state?.cards ? filterLearnAndDue(state.cards) : null
   );
-    const [deckTitle, setDeckTitle] = useState<string>(state?.deckTitle ?? "Flashcard Deck");
+    const [deckTitle, setDeckTitle] = useState<string>(state?.deckTitle ?? "Flashcard set");
 
 
   const [loading, setLoading] = useState(true);
@@ -37,8 +36,6 @@ export default function LearnFlashcard() {
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [showResults, setShowResults] = useState(false);
-
-  const { t } = useTranslation();
 
   // load from API if state missing
   useEffect(() => {
@@ -66,7 +63,7 @@ export default function LearnFlashcard() {
           ? data.map(mapCard)
           : (data.cards ?? []).map(mapCard);
         setCards(filterLearnAndDue(arr));
-        setDeckTitle(data.title ?? "Flashcard Deck");
+        setDeckTitle(data.title ?? "Flashcard set");
       } catch (e: unknown) {
         if (!isAbortError(e)) setErr(errorMessage(e, "Network error"));
       } finally {
@@ -86,7 +83,7 @@ export default function LearnFlashcard() {
     if (!card || !revealed) return [];
 
     return [1, 2, 3, 4].map((grade) => {
-      const label = [(t("study.label.again")),(t("study.label.hard")),(t("study.label.good")),(t("study.label.easy"))][grade-1] ?? `Grade ${grade}`;
+      const label = [("Again"),("Hard"),("Good"),("Easy")][grade-1] ?? `Grade ${grade}`;
       const intervalText = estimateNextInterval(grade, card.ef, card.repetitions, card.interval_hours);
       return { grade, label, intervalText };
     });
@@ -150,7 +147,7 @@ export default function LearnFlashcard() {
   if (loading) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle="Loading…" setId={setId || ""} total={0} index={0} progressPct={0} />
+        <StudyHeader unit="card" title={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
         <SkeletonGrid count={2} />
       </div>
     );
@@ -159,7 +156,7 @@ export default function LearnFlashcard() {
   if (err) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle="Error" setId={setId || ""} total={0} index={0} progressPct={0} />
+        <StudyHeader unit="card" title={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
         <ErrorState message={err} />
       </div>
     );
@@ -168,8 +165,8 @@ export default function LearnFlashcard() {
   if (!cards || cards.length === 0 || !card) {
     return (
       <div className="mx-auto w-full">
-        <Header deckTitle={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
-        <EmptyState title="No cards found for this deck." />
+        <StudyHeader unit="card" title={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
+        <EmptyState title="Nothing to review right now" body="Cards come back here when they're due." />
       </div>
     );
   }
@@ -177,8 +174,7 @@ export default function LearnFlashcard() {
   return (
     <div className="mx-auto w-full">
       <StudyExitGuard active={!showResults && Boolean(card)} />
-      <Header
-        deckTitle={deckTitle}
+      <StudyHeader unit="card" title={deckTitle}
         setId={setId || ""}
         total={cards.length}
         index={index}
@@ -193,13 +189,13 @@ export default function LearnFlashcard() {
       />
 
       <div className="surface-card rounded-2xl p-6 md:p-8">
-        <h2 className="mb-4 text-xl font-bold text-slate-950 md:text-2xl">{(t("set.card"))} {index + 1}</h2>
+        <h2 className="mb-4 text-xl font-bold text-ink-950 md:text-2xl">Card {index + 1}</h2>
 
         {/* card body */}
-        <div className="min-h-[160px] space-y-4 rounded-xl border border-slate-200 bg-white p-6 md:p-10">
-          <div className="whitespace-pre-wrap text-lg font-bold text-slate-900">{card.front}</div>
+        <div className="min-h-[160px] space-y-4 rounded-xl border border-ink-200 bg-paper p-6 md:p-10">
+          <div className="whitespace-pre-wrap text-lg font-bold text-ink-900">{card.front}</div>
           {revealed && (
-            <div className="whitespace-pre-wrap rounded-xl bg-emerald-50 px-4 py-3 text-lg font-medium text-emerald-900">{card.back}</div>
+            <div className="whitespace-pre-wrap rounded-xl bg-accent-50 px-4 py-3 text-lg font-medium text-accent-900">{card.back}</div>
           )}
         </div>
 
@@ -212,7 +208,7 @@ export default function LearnFlashcard() {
               onClick={handleFlip}
               className="btn-primary"
             >
-              {(t("study.answer"))}
+              Show answer (Space)
             </button>
             </div>
           ) : (
@@ -222,10 +218,10 @@ export default function LearnFlashcard() {
                   key={btn.grade}
                   type="button"
                   onClick={() => handleGrade(btn.grade)}
-                  className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="rounded-xl border border-ink-200 bg-paper px-2 py-3 text-sm font-semibold text-ink-700 transition-colors hover:border-accent-300 hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                   title={`Grade ${btn.grade}`}
                 >
-                  {btn.label} <span className="ml-1 text-xs font-medium text-slate-500">({btn.intervalText})</span>
+                  {btn.label} <span className="ml-1 text-xs font-medium text-ink-500">({btn.intervalText})</span>
                 </button>
               ))}
             </div>
@@ -233,58 +229,5 @@ export default function LearnFlashcard() {
         </div>
       </div>
     </div>
-  );
-}
-
-// shared header (same look as MCQ)
-function Header({
-  deckTitle,
-  setId,
-  total,
-  index,
-  progressPct,
-}: {
-  deckTitle: string;
-  setId: string;
-  total: number;
-  index: number;
-  progressPct: number;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="mb-4 flex items-center gap-3">
-        <Link
-          to={`/sets/${setId}`}
-          className="btn-ghost shrink-0 !px-4"
-        >
-          <ArrowLeft aria-hidden className="h-4 w-4" />
-          {(t("set.backButton"))}
-        </Link>
-        <div className="min-w-0">
-          <h1 className="page-title !text-2xl md:!text-3xl">{deckTitle}</h1>
-          <p className="text-sm text-slate-500">{total > 0 ? `${total} cards` : "—"}</p>
-        </div>
-      </div>
-
-      <div className="mb-5 flex items-center gap-3">
-        <div
-          role="progressbar"
-          aria-label={deckTitle}
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={index}
-          className="h-2 w-full rounded-full bg-slate-200"
-        >
-          <div
-            className="h-full rounded-full bg-emerald-500"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-        <div className="w-24 text-right text-sm font-semibold text-slate-600">
-          {total > 0 ? `${index} / ${total}` : ""}
-        </div>
-      </div>
-    </>
   );
 }

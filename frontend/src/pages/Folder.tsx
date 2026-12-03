@@ -8,7 +8,6 @@ import SectionHeader from "../components/SectionHeader";
 import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { useTranslation } from "react-i18next";
 import { errorMessage, isAbortError, responseError } from "../error";
 
 type FolderState = {
@@ -69,8 +68,6 @@ export default function Folder() {
   const location = useLocation();
   const routeFolder = (location.state as FolderState | undefined) ?? undefined;
   const [folder, setFolder] = useState<FolderState | null>(routeFolder ?? null);
-
-  const { t } = useTranslation();
 
   const mapFolder = (f: ApiFolder): FolderState => ({
     id: String(f.id),
@@ -156,7 +153,7 @@ export default function Folder() {
         setIsLoading(false);
       } catch (e: unknown) {
         if (!isAbortError(e))
-          setError(errorMessage(e, "Failed to load decks"));
+          setError(errorMessage(e, "Failed to load sets"));
         setMcq([]);
         setFlash([]);
         setIsLoading(false);
@@ -198,14 +195,13 @@ export default function Folder() {
     0,
   );
   const folderName = folder?.title ?? `Folder ${folderPublicId ?? ""}`;
-  const visibility = folder?.isPublic ? "Public" : "Private";
 
   return (
     <div className="space-y-6 pb-8">
       <header className="space-y-3">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="back-link"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           Back to folders
@@ -213,15 +209,15 @@ export default function Folder() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="page-title">{folderName}</h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {visibility} · {totalDecks} {totalDecks === 1 ? "set" : "sets"} · {totalItems} study items
+            <p className="mt-1 text-sm text-ink-600">
+              {folder?.isPublic ? <span className="font-semibold text-accent-700">Public</span> : "Private"} · {totalDecks} {totalDecks === 1 ? "set" : "sets"} · {totalItems} study items
             </p>
           </div>
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
             disabled={!activeFolderId || isDeleting}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-outline"
           >
             <Trash2 aria-hidden className="h-4 w-4" />
             Delete folder
@@ -232,8 +228,7 @@ export default function Folder() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="surface-card rounded-2xl p-6">
           <SectionHeader
-            eyebrow="MCQ"
-            title={t("sectionHeader.setType.mcq")}
+            title="MCQ sets"
             onAdd={handleAddMCQ}
           />
           {isLoading ? (
@@ -241,7 +236,7 @@ export default function Folder() {
           ) : error ? (
             <ErrorState message={error} />
           ) : mcq?.length === 0 ? (
-            <EmptyState title={t("dashboard.noMcq")} />
+            <EmptyState title="No MCQ sets yet" body="Generate one from a PDF with New set." />
           ) : (
             <div className="space-y-3">
               {mcq?.map((d) => (
@@ -253,14 +248,15 @@ export default function Folder() {
 
         <section className="surface-card rounded-2xl p-6">
           <SectionHeader
-            eyebrow="Flashcards"
-            title={t("sectionHeader.setType.flashcard")}
+            title="Flashcard sets"
             onAdd={handleAddFlash}
           />
           {isLoading ? (
             <SkeletonGrid count={3} list />
+          ) : error ? (
+            <ErrorState message={error} />
           ) : flash?.length === 0 ? (
-            <EmptyState title={t("dashboard.noFlash")} />
+            <EmptyState title="No flashcard sets yet" body="Generate one from a PDF with New set." />
           ) : (
             <div className="space-y-3">
               {flash?.map((d) => (
