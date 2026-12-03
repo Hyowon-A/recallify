@@ -9,3 +9,8 @@ reason = "Spring Framework 6.2 SSE fragment rendering; only fixed in 7.0.9 (Spri
 id = "GHSA-pc63-qcmh-9cmg"
 ignoreUntil = 2027-01-07
 reason = "Spring Framework 6.2 XsltView path limitation; only fixed in 7.0.9 (Spring Boot 4). App has no XSLT views."
+
+[[IgnoredVulns]]
+id = "GHSA-549f-4rpc-3rw9"
+ignoreUntil = 2027-01-07
+reason = "Spring Framework 6.2 EscapedErrors XSS (CVE-2026-59281); open-source fix only in 7.0.9 (Spring Boot 4). App is a JSON REST API with no server-rendered views and never uses EscapedErrors."
