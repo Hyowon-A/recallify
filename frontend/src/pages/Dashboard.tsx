@@ -1,75 +1,22 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import FolderCard, { type Folder } from "../components/FolderCard";
-import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import FolderCard from "../components/FolderCard";
+import { EmptyState, ErrorState, PageSkeleton } from "../components/PageState";
+import { useFolders } from "../api";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { errorMessage, isAbortError, responseError } from "../error";
-
-type ApiFolder = {
-  id: string | number;
-  publicId: string;
-  title: string;
-  isPublic: boolean;
-  mcqSetCount: number;
-  flashSetCount: number;
-};
+import { errorMessage, responseError } from "../error";
 
 export default function Dashboard() {
-  const [folders, setFolders] = useState<Folder[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const foldersQuery = useFolders();
+  const folders = foldersQuery.data;
+  const error = foldersQuery.error ? errorMessage(foldersQuery.error, "Failed to load folders") : null;
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [folderTitle, setFolderTitle] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
-
-  const mapFolder = (folder: ApiFolder): Folder => ({
-    id: String(folder.id),
-    publicId: folder.publicId,
-    title: folder.title,
-    isPublic: Boolean(folder.isPublic),
-    mcqSetCount: Number(folder.mcqSetCount ?? 0),
-    flashSetCount: Number(folder.flashSetCount ?? 0),
-  });
-
-  async function fetchFolders(
-    signal?: AbortSignal,
-    options?: { preserveExisting?: boolean },
-  ) {
-    const preserveExisting = options?.preserveExisting ?? false;
-
-    try {
-      setError(null);
-      if (!preserveExisting) {
-        setFolders(null);
-        setIsLoading(true);
-      }
-
-      const res = await fetchWithAuth(`${API_BASE_URL}/folder/my`, {
-        signal,
-      });
-      if (!res.ok) throw new Error(await responseError(res));
-
-      const all: ApiFolder[] = await res.json();
-      setFolders(all.map(mapFolder));
-      setIsLoading(false);
-    } catch (e: unknown) {
-      if (!isAbortError(e)) {
-        setError(errorMessage(e, "Failed to load folders"));
-        if (!preserveExisting) {
-          setFolders([]);
-        }
-        setIsLoading(false);
-      }
-    }
-  }
-
-  useEffect(() => {
-    const ctl = new AbortController();
-    fetchFolders(ctl.signal);
-    return () => ctl.abort();
-  }, []);
 
   async function handleCreateFolder() {
     const title = folderTitle.trim();
@@ -93,7 +40,7 @@ export default function Dashboard() {
 
       setFolderTitle("");
       setIsCreateOpen(false);
-      await fetchFolders(undefined, { preserveExisting: true });
+      await queryClient.invalidateQueries({ queryKey: ["folders"] });
     } catch (e: unknown) {
       setCreateError(errorMessage(e, "Failed to create folder"));
     } finally {
@@ -116,6 +63,8 @@ export default function Dashboard() {
     setIsCreateOpen(false);
   };
 
+  if (foldersQuery.isPending) return <PageSkeleton />;
+
   return (
     <div className="space-y-6 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -123,7 +72,7 @@ export default function Dashboard() {
           <h1 className="page-title">
             Dashboard
           </h1>
-          {!isLoading && !error && (
+          {!error && (
             <p className="mt-1 text-sm text-ink-600">
               {totalFolders} {totalFolders === 1 ? "folder" : "folders"} ·{" "}
               {totalSets} {totalSets === 1 ? "set" : "sets"}
@@ -207,10 +156,8 @@ export default function Dashboard() {
         <h2 id="folders-heading" className="sr-only">
           My folders
         </h2>
-        {isLoading ? (
-          <SkeletonGrid />
-        ) : error ? (
-          <ErrorState message={error} onRetry={() => fetchFolders()} />
+        {error ? (
+          <ErrorState message={error} onRetry={() => foldersQuery.refetch()} />
         ) : folders?.length === 0 ? (
           <EmptyState
             title="No folders yet"

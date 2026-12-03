@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getJson } from "../api";
 import { ArrowLeft, Copy, Pencil, Play, Trash2 } from "lucide-react";
 import { FlashcardsPreview, QuestionsPreview } from "../components/SetPreview";
-import { ErrorState, SkeletonGrid } from "../components/PageState";
+import { ErrorState, PageSkeleton, SkeletonGrid } from "../components/PageState";
 import SetDeleteModal from "../components/SetDeleteModal";
 import {
   LineChart,
@@ -15,7 +17,7 @@ import {
 } from "recharts";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
-import { errorMessage, isAbortError, responseError } from "../error";
+import { errorMessage, responseError } from "../error";
 
 type SetType = "MCQ" | "FLASHCARD";
 
@@ -140,71 +142,43 @@ const mapCard = (c: ApiFlashcard, idx: number): Flashcard => ({
 export default function Set() {
   const { setId } = useParams<{ setId: string }>();
   const nav = useNavigate();
-  const location = useLocation();
-  const passedMeta = (location.state as SetMeta | undefined) ?? undefined;
-
-  const [meta, setMeta] = useState<SetMeta | null>(passedMeta ?? null);
-
-  // Content states
-  const [questions, setQuestions] = useState<Question[] | null>(null);
-  const [cards, setCards] = useState<Flashcard[] | null>(null);
-
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const token = localStorage.getItem("token") ?? "";
-  const [scores, setScores] = useState<{ score: number; takenAt: string }[]>(
-    [],
-  ); // MCQ only
+  // Cached per set: coming back to a set shows it at once and refreshes counts quietly.
+  const metaQuery = useQuery({
+    queryKey: ["set", setId, "meta"],
+    queryFn: ({ signal }) => getJson<ApiSetMeta>(`/set/meta/${setId}`, signal),
+    enabled: Boolean(setId),
+    select: mapMeta,
+  });
+  const meta = metaQuery.data ?? null;
 
-  const handleDelete = async () => {
-    if (!setId) return;
-    setDeleting(true);
-    try {
-      const res = await fetchWithAuth(`${API_BASE_URL}/set/delete/${setId}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        console.error("Set deletion failed", {
-          setId,
-          status: res.status,
-          response: await responseError(res),
-        });
-        return;
+  const contentQuery = useQuery({
+    queryKey: ["set", setId, "content", meta?.type],
+    enabled: Boolean(meta),
+    queryFn: async ({ signal }) => {
+      if (meta!.type === "MCQ") {
+        const data = await getJson<ApiMcq[] | { mcqs: ApiMcq[] }>(`/mcq/get/${setId}`, signal);
+        return { questions: (Array.isArray(data) ? data : (data.mcqs ?? [])).map(mapQuestion), cards: null };
       }
-      nav(meta?.folderPublicId ? `/folders/${meta.folderPublicId}` : "/dashboard");
-    } catch (e: unknown) {
-      console.error("Set deletion request failed", { setId, error: e });
-    } finally {
-      setDeleting(false);
-    }
-  };
+      const data = await getJson<ApiFlashcard[] | { cards: ApiFlashcard[] }>(`/flashcard/get/${setId}`, signal);
+      return { questions: null, cards: (Array.isArray(data) ? data : (data.cards ?? [])).map(mapCard) };
+    },
+  });
+  const questions = contentQuery.data?.questions ?? null;
+  const cards = contentQuery.data?.cards ?? null;
 
-  // Refresh server-owned counts even when navigation state supplies cached metadata.
-  useEffect(() => {
-    if (!setId) return;
-    const ctl = new AbortController();
-    async function loadMeta() {
-      try {
-        setErr(null);
-        const res = await fetchWithAuth(`${API_BASE_URL}/set/meta/${setId}`, {
-          signal: ctl.signal,
-        });
-        if (!res.ok) throw new Error(await responseError(res));
-        const data: ApiSetMeta = await res.json();
-        setMeta(mapMeta(data));
-      } catch (e: unknown) {
-        if (!isAbortError(e))
-          setErr(errorMessage(e, "Failed to load set info"));
-      }
-    }
-    loadMeta();
-    return () => ctl.abort();
-  }, [setId, token]);
+  // MCQ only; the chart just stays empty if this fails.
+  const scoresQuery = useQuery({
+    queryKey: ["set", setId, "scores"],
+    enabled: meta?.type === "MCQ",
+    queryFn: ({ signal }) => getJson<{ score: number; takenAt: string }[]>(`/score/get/${setId}`, signal),
+  });
+  const scores = scoresQuery.data ?? [];
 
   useEffect(() => {
     if (meta?.id && setId !== meta.id) {
@@ -212,70 +186,24 @@ export default function Set() {
     }
   }, [meta?.id, setId, nav]);
 
-  // Scores only for MCQ sets
-  useEffect(() => {
-    if (!setId || meta?.type !== "MCQ") return;
-    let alive = true;
-    (async () => {
-      try {
-        const res = await fetchWithAuth(
-          `${API_BASE_URL}/score/get/${setId}`,
-          {},
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        if (alive) setScores(data || []);
-      } catch {
-        /* ignore */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [setId, meta?.type, token]);
-
-  // Fetch content (MCQs or Flashcards) after we know meta.type
-  useEffect(() => {
-    if (!setId || !meta?.type) return;
-    const ctl = new AbortController();
-    setLoading(true);
-
-    async function loadContent() {
-      setErr(null);
-      try {
-        if (meta?.type === "MCQ") {
-          const res = await fetchWithAuth(`${API_BASE_URL}/mcq/get/${setId}`, {
-            signal: ctl.signal,
-          });
-          if (!res.ok) throw new Error(await responseError(res));
-          const data: ApiMcq[] | { mcqs: ApiMcq[] } = await res.json();
-          const mcqs = Array.isArray(data) ? data : (data.mcqs ?? []);
-          setQuestions(mcqs.map(mapQuestion));
-          setCards(null);
-          setLoading(false);
-        } else {
-          const res = await fetchWithAuth(
-            `${API_BASE_URL}/flashcard/get/${setId}`,
-            {
-              signal: ctl.signal,
-            },
-          );
-          if (!res.ok) throw new Error(await responseError(res));
-          const data: ApiFlashcard[] | { cards: ApiFlashcard[] } =
-            await res.json();
-          const arr = Array.isArray(data) ? data : (data.cards ?? []);
-          setCards(arr.map(mapCard));
-          setQuestions(null);
-          setLoading(false);
-        }
-      } catch (e: unknown) {
-        if (!isAbortError(e)) setErr(errorMessage(e, "Failed to load content"));
-      }
+  const handleDelete = async () => {
+    if (!setId) return;
+    setDeleting(true);
+    setActionError(null);
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/set/delete/${setId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await responseError(res));
+      queryClient.removeQueries({ queryKey: ["set", setId] });
+      queryClient.invalidateQueries({ queryKey: ["folderSets"] });
+      queryClient.invalidateQueries({ queryKey: ["folders"] });
+      nav(meta?.folderPublicId ? `/folders/${meta.folderPublicId}` : "/dashboard");
+    } catch (e: unknown) {
+      setDeleteOpen(false);
+      setActionError(errorMessage(e, "Couldn't delete this set. Please try again."));
+    } finally {
+      setDeleting(false);
     }
-
-    loadContent();
-    return () => ctl.abort();
-  }, [setId, meta?.type, token]);
+  };
 
   const startStudy = () => {
     if (!setId) return;
@@ -301,46 +229,30 @@ export default function Set() {
   const deleteSet = () => setDeleteOpen(true);
 
   async function handleCopy() {
-    setCopyError(null);
+    setActionError(null);
     try {
       const res = await fetchWithAuth(`${API_BASE_URL}/set/copy/${setId}`, { method: "POST" });
       if (!res.ok) throw new Error(await responseError(res));
+      queryClient.invalidateQueries({ queryKey: ["folders"] });
       nav("/dashboard");
     } catch (e: unknown) {
-      setCopyError(errorMessage(e, "Couldn't save this set to your dashboard. Please try again."));
+      setActionError(errorMessage(e, "Couldn't save this set to your dashboard. Please try again."));
     }
   }
 
-  if (!meta) {
+  if (!meta || !contentQuery.data) {
+    const loadError = metaQuery.error ?? contentQuery.error;
+    if (loadError) {
+      return (
+        <div className="space-y-6 pb-8">
+          <ErrorState message={errorMessage(loadError, "Failed to load set")} />
+        </div>
+      );
+    }
     return (
-      <div className="space-y-6 pb-8">
-        {err ? (
-          <ErrorState message={err} />
-        ) : (
-          <div aria-busy="true" className="space-y-6">
-            <div className="h-24 rounded-2xl bg-ink-200/70 motion-safe:animate-pulse" />
-            <div className="h-72 rounded-2xl bg-ink-200/70 motion-safe:animate-pulse" />
-            <SkeletonGrid count={4} />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-6 pb-8">
-        <MetaHeader meta={meta} />
-        <SkeletonGrid count={4} />
-      </div>
-    );
-  }
-
-  if (err) {
-    return (
-      <div className="space-y-6 pb-8">
-        <ErrorState message={err} />
-      </div>
+      <PageSkeleton>
+        <SkeletonGrid count={4} list />
+      </PageSkeleton>
     );
   }
 
@@ -362,7 +274,7 @@ export default function Set() {
         onCopy={handleCopy}
       />
 
-      {copyError && <ErrorState message={copyError} />}
+      {actionError && <ErrorState message={actionError} />}
 
       {/* Score chart only for MCQ */}
       {meta.type === "MCQ" && (

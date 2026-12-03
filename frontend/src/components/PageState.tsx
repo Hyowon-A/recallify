@@ -11,6 +11,21 @@ export function SkeletonGrid({ count = 6, list = false }: { count?: number; list
   );
 }
 
+// Whole-page loading state: placeholder bars stand in for the title, so nothing
+// real (titles, counts, buttons) shows until the data arrives.
+export function PageSkeleton({ children }: { children?: ReactNode }) {
+  const bar = "rounded-xl bg-ink-200/70 motion-safe:animate-pulse";
+  return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-6 pb-8">
+      <div className="space-y-3">
+        <div className={`h-9 w-2/3 max-w-sm ${bar}`} />
+        <div className={`h-4 w-40 ${bar}`} />
+      </div>
+      {children ?? <SkeletonGrid />}
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   body,

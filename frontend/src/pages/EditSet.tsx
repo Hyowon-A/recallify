@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
@@ -24,6 +25,7 @@ export default function EditSet() {
   const { setId } = useParams<{ setId: string }>();
   const state = useLocation().state as EditState | null;
   const nav = useNavigate();
+  const queryClient = useQueryClient();
 
   const [title, setTitle] = useState(state?.meta.title ?? "");
   const [questions, setQuestions] = useState<Question[]>(state?.questions ?? []);
@@ -59,6 +61,9 @@ export default function EditSet() {
         body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error(await responseError(res));
+      // Refresh the set before leaving, so it never shows the deleted items.
+      await queryClient.invalidateQueries({ queryKey: ["set", meta.id], refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: ["folderSets"] });
       nav(`/sets/${meta.id}`);
     } catch (e: unknown) {
       setSaveError(errorMessage(e, "Couldn't save your changes. Please try again."));
