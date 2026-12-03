@@ -1,65 +1,35 @@
-# Performance Baseline Workflow
+# Generation benchmarks
 
-Use this before and after optimization so results are comparable.
+Measure generation latency before and after a change, under the same conditions.
 
-## 1) Start backend normally
+## Steps
 
-From `backend/`:
+1. Start the backend: `make up` from `backend/`.
+2. Log in and copy the `accessToken` into `$TOKEN`. Create a set and note its id.
+3. Run a baseline from `backend/`:
 
-```bash
-docker compose up --build -d
-```
+   ```bash
+   scripts/benchmark_generation.sh \
+     --mode mcq \
+     --token "$TOKEN" \
+     --set-id 123 \
+     --pdf ./benchmarks/sample.pdf \
+     --count 20 \
+     --level normal \
+     --requests 5 \
+     --tag before
+   ```
 
-Run the same environment for both baseline and post-change runs:
+   Use `--mode flashcard` for flashcards. `--level` is `easy`, `normal` or `hard`.
 
-- same machine
-- same DB
-- same `GEMINI_API_KEY`
-- same dataset / set ID
-- same PDF file
-- same `count`, `level`, and number of repeated requests
+4. Make your change, then run the same command with `--tag after`.
+5. Compare the two `*.summary.txt` files in `benchmarks/results/`.
 
-## 2) Get an access token
+Keep everything else identical between runs: machine, database, Gemini key, set, PDF, `--count`, `--level` and `--requests`.
 
-Call login/register and copy `accessToken`.
+## Output
 
-## 3) Run baseline benchmark
+Written to `benchmarks/results/`:
 
-MCQ:
-
-```bash
-scripts/benchmark_generation.sh \
-  --mode mcq \
-  --token "$TOKEN" \
-  --set-id 123 \
-  --pdf ./benchmarks/sample.pdf \
-  --count 20 \
-  --level medium \
-  --requests 5 \
-  --tag before-parallel
-```
-
-Flashcards:
-
-```bash
-scripts/benchmark_generation.sh \
-  --mode flashcard \
-  --token "$TOKEN" \
-  --set-id 123 \
-  --pdf ./benchmarks/sample.pdf \
-  --count 20 \
-  --level medium \
-  --requests 5 \
-  --tag before-parallel
-```
-
-Outputs are written to `benchmarks/results/`:
-
-- `*.csv` raw per-request timings
-- `*.summary.txt` aggregate metrics (`avg`, `p50`, `p95`, `min`, `max`, success count)
-
-## 4) Repeat after optimization
-
-Run the same commands with a different tag, for example `--tag after-parallel`.
-
-Then compare the two summary files in `benchmarks/results/`.
+- `*.csv`: timing for each request
+- `*.summary.txt`: avg, p50, p95, min, max and success count
