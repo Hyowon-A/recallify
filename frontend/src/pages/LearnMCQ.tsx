@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, X } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import FinalResultModal from "../components/FinalResultModal";
 import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { errorMessage, isAbortError, responseError } from "../error";
-import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import { EmptyState, ErrorState, PageSkeleton, SkeletonGrid } from "../components/PageState";
 import StudyHeader from "../components/StudyHeader";
 import { estimateNextInterval, gradesForMcqAnswer, isStudyableSrsState } from "../srs";
 
@@ -38,6 +39,11 @@ function mapQuestion(q: ApiMcq, qIdx: number): Question {
 export default function LearnMCQ() {
 
   const { setId } = useParams<{ setId: string }>();
+  const queryClient = useQueryClient();
+  const refreshSet = () => {
+    queryClient.invalidateQueries({ queryKey: ["set", setId], refetchType: "all" });
+    queryClient.invalidateQueries({ queryKey: ["folderSets"] });
+  };
   const nav = useNavigate();
 
   const location = useLocation();
@@ -177,16 +183,21 @@ export default function LearnMCQ() {
   }
 
   async function handleGrade(grade: number) {
-    if (!q) return;
+    if (!q || !questions) return;
+    const isLast = index + 1 >= questions.length;
 
-    handleNext();
-
-    await fetchWithAuth(`${API_BASE_URL}/mcq/SRS/update/${q.id}`, {
-      method: "POST",
-      body: JSON.stringify({
-        grade: grade,
-      }),
-    })
+    try {
+      await Promise.all([
+        handleNext(), // on the last question this also saves the score
+        fetchWithAuth(`${API_BASE_URL}/mcq/SRS/update/${q.id}`, {
+          method: "POST",
+          body: JSON.stringify({ grade }),
+        }),
+      ]);
+    } finally {
+      // Refresh the set while the results dialog is up, so "Back to set" shows new counts and score.
+      if (isLast) refreshSet();
+    }
   }
 
   function filterLearnAndDue(questions: Question[]): Question[] {
@@ -209,10 +220,9 @@ export default function LearnMCQ() {
   // --- Render
   if (loading) {
     return (
-      <div className="mx-auto w-full">
-        <StudyHeader unit="question" title={deckTitle || "MCQ set"} setId={setId || ""} total={0} index={0} progressPct={0} />
+      <PageSkeleton>
         <SkeletonGrid count={2} />
-      </div>
+      </PageSkeleton>
     );
   }
 

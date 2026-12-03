@@ -1,14 +1,6 @@
 import { Link } from "react-router-dom";
 import { FolderOpen } from "lucide-react";
-
-export type Folder = {
-  id: string;
-  publicId: string;
-  title: string;
-  isPublic: boolean;
-  mcqSetCount: number;
-  flashSetCount: number;
-};
+import type { Folder } from "../api";
 
 export default function FolderCard({ folder }: { folder: Folder }) {
   return (

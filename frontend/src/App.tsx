@@ -1,5 +1,6 @@
 import { useEffect, useState, type JSX } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import Layout from "./pages/_Layout";
 import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
@@ -32,6 +33,7 @@ function Protected({
 }
 
 export default function App() {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -112,6 +114,7 @@ export default function App() {
       localStorage.removeItem("name");
       setUser(null);
       setProfileOpen(false);
+      queryClient.clear(); // don't show this account's cached data to the next one
     }
   };
 

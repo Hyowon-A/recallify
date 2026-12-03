@@ -20,7 +20,6 @@ export default function DeckCard({ deck }: { deck: Deck }) {
   return (
     <Link
       to={`/sets/${deck.id}`}
-      state={deck}
       className="surface-card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl px-5 py-4 transition-colors hover:border-accent-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
     >
       <div className="min-w-0 flex-1 basis-56">

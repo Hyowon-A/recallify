@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import FinalResultModal from "../components/FinalResultModal";
 import StudyExitGuard from "../components/StudyExitGuard";
 import { fetchWithAuth } from "../auth";
 import { API_BASE_URL } from "../config";
 import { errorMessage, isAbortError, responseError } from "../error";
-import { EmptyState, ErrorState, SkeletonGrid } from "../components/PageState";
+import { EmptyState, ErrorState, PageSkeleton, SkeletonGrid } from "../components/PageState";
 import StudyHeader from "../components/StudyHeader";
 import { estimateNextInterval, isStudyableSrsState } from "../srs";
 
@@ -19,6 +20,11 @@ function mapCard(c: ApiFlashcard, i: number): Flashcard {
 
 export default function LearnFlashcard() {
   const { setId } = useParams<{ setId: string }>();
+  const queryClient = useQueryClient();
+  const refreshSet = () => {
+    queryClient.invalidateQueries({ queryKey: ["set", setId], refetchType: "all" });
+    queryClient.invalidateQueries({ queryKey: ["folderSets"] });
+  };
 
   const location = useLocation();
   const state = location.state as { cards?: Flashcard[]; deckTitle?: string } | undefined;
@@ -131,25 +137,28 @@ export default function LearnFlashcard() {
   }
 
   async function handleGrade(grade: number) {
-    if (!card) return;
+    if (!card || !cards) return;
+    const isLast = index + 1 >= cards.length;
 
     handleNext();
 
-    await fetchWithAuth(`${API_BASE_URL}/flashcard/SRS/update/${card.id}`, {
-      method: "POST",
-      body: JSON.stringify({
-        grade,
-      }),
-    })
+    try {
+      await fetchWithAuth(`${API_BASE_URL}/flashcard/SRS/update/${card.id}`, {
+        method: "POST",
+        body: JSON.stringify({ grade }),
+      });
+    } finally {
+      // Refresh the set while the results dialog is up, so "Back to set" shows new counts.
+      if (isLast) refreshSet();
+    }
   }
 
   // --- render states
   if (loading) {
     return (
-      <div className="mx-auto w-full">
-        <StudyHeader unit="card" title={deckTitle} setId={setId || ""} total={0} index={0} progressPct={0} />
+      <PageSkeleton>
         <SkeletonGrid count={2} />
-      </div>
+      </PageSkeleton>
     );
   }
 
