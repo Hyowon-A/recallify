@@ -51,7 +51,9 @@ export default function CreateModal({
 
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState(0);
-  const [fieldError, setFieldError] = useState<"title" | "file" | null>(null);
+  const [fieldError, setFieldError] = useState<"title" | "file" | "fileType" | null>(null);
+  const fileError =
+    fieldError === "file" ? "Please upload a file." : fieldError === "fileType" ? "Only PDF files can be used." : null;
   const [generationError, setGenerationError] = useState<
     "duplicateTitle" | "failed" | "monthlyLimit" | null
   >(null);
@@ -89,6 +91,12 @@ export default function CreateModal({
 
   function pickFile(f: File | undefined) {
     if (!f) return;
+    // `accept` only filters the picker; drag and drop and "All files" bypass it.
+    const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      setFieldError("fileType");
+      return;
+    }
     setFile(f);
     setFieldError(null);
   }
@@ -214,6 +222,8 @@ export default function CreateModal({
       ref={dialogRef}
       aria-labelledby="create-title"
       onCancel={(event) => {
+        // Cancelling the file picker fires a bubbling `cancel` on the input; only Escape on the dialog closes it.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!loading) closeModal();
       }}
@@ -385,7 +395,7 @@ export default function CreateModal({
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition-colors ${
                     dragging
                       ? "border-accent-500 bg-accent-50"
-                      : fieldError === "file"
+                      : fileError
                         ? "border-ink-400 bg-paper"
                         : "border-ink-300 bg-paper"
                   }`}
@@ -402,15 +412,18 @@ export default function CreateModal({
                       type="file"
                       accept=".pdf,application/pdf"
                       className="sr-only"
-                      aria-describedby={fieldError === "file" ? "deck-file-error" : undefined}
-                      onChange={(e) => pickFile(e.target.files?.[0])}
+                      aria-describedby={fileError ? "deck-file-error" : undefined}
+                      onChange={(e) => {
+                        pickFile(e.target.files?.[0]);
+                        e.target.value = ""; // allow picking the same file again after an error
+                      }}
                     />
                   </label>
                 </div>
               )}
-              {fieldError === "file" && (
+              {fileError && (
                 <p id="deck-file-error" role="alert" className="mt-1.5 text-sm font-medium text-ink-950">
-                  Please upload a file.
+                  {fileError}
                 </p>
               )}
             </div>
