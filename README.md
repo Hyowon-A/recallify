@@ -9,11 +9,11 @@ Turn a lecture PDF into a multiple-choice quiz or a set of flashcards. Answer a 
 
 ## Live demo
 
-On the [landing page](https://recallify.dev/), answer the stack question, switch to **Flashcard**, then select **Show answer**. The example runs in the browser without an account. The hosted API can take a few minutes to start after inactivity. You can use the example while it starts.
+[![Watch the Recallify demo on YouTube](docs/images/quiz.png)](https://youtu.be/Wrhy6g3bdos)
 
-![The built-in demo highlights a sentence about stacks, marks the correct answer and shows the flashcard review controls.](docs/images/demo.gif)
+[▶ Watch the full demo on YouTube](https://youtu.be/Wrhy6g3bdos) · [Try Recallify](https://recallify.dev/) · [View the flashcard screenshot](docs/images/review.png)
 
-[Quiz screenshot](docs/images/quiz.png) · [Flashcard screenshot](docs/images/review.png)
+To try it without an account, answer the stack question on the landing page, switch to **Flashcard**, then select **Show answer**. The example works in your browser while the hosted API starts. This can take a few minutes after inactivity.
 
 ## Key features
 
