@@ -2,10 +2,10 @@ package com.andy.recallify.generation.service;
 
 import com.andy.recallify.generation.api.GenerationFailedException;
 import com.andy.recallify.generation.api.GenerationFailedException.Kind;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.en.EnglishAnalyzer;
@@ -39,7 +39,7 @@ import java.util.concurrent.Executors;
 @Service
 public class GeminiService {
     private static final Logger log = LoggerFactory.getLogger(GeminiService.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final JsonMapper MAPPER = new JsonMapper();
     private static final Analyzer LUCENE_ANALYZER = new EnglishAnalyzer();
     private static final double DUPLICATE_SIMILARITY_THRESHOLD = 0.80;
     // Target size of one numbered segment the topic planner can point at.
@@ -290,7 +290,7 @@ public class GeminiService {
                 for (JsonNode item : node) {
                     int start = item.path("start").asInt(-1);
                     int end = item.path("end").asInt(-1);
-                    String topic = item.path("topic").asText("").trim();
+                    String topic = item.path("topic").asString("").trim();
                     if (start < 0 || end < start || end >= segments.size() || topic.isEmpty()) {
                         continue;
                     }
@@ -437,13 +437,17 @@ public class GeminiService {
         JsonNode node;
         try {
             node = MAPPER.readTree(rawJson);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Model output is not valid JSON");
         }
         if (node == null || !node.isArray()) {
             throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Model output is not a JSON array");
         }
-        return MAPPER.convertValue(node, new TypeReference<>() {});
+        try {
+            return MAPPER.convertValue(node, new TypeReference<>() {});
+        } catch (JacksonException e) {
+            throw new GenerationFailedException(Kind.INVALID_OUTPUT, "Model output is not an array of objects");
+        }
     }
 
     private String fingerprintMcq(Map<String, Object> mcq) {
@@ -599,7 +603,7 @@ public class GeminiService {
                     .replaceAll("^```json\\s*", "")
                     .replaceAll("\\s*```$", "")
                     .trim();
-        } catch (JsonProcessingException | RuntimeException e) {
+        } catch (RuntimeException e) {
             // Missing candidates, content, parts or text, or a body that is not JSON.
             throw new GenerationFailedException(Kind.INVALID_OUTPUT, errorPrefix + ": unexpected Gemini response shape");
         }

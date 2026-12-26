@@ -19,13 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -250,7 +251,7 @@ class AuthorizationMatrixIT extends PostgresIT {
     }
 
     private void check(Route r, String who, String token, int expected, Long myFolder) throws Exception {
-        MockHttpServletRequestBuilder req = build(r, myFolder);
+        AbstractMockHttpServletRequestBuilder<?> req = build(r, myFolder);
         if (token != null) req.header("Authorization", token);
         // A fresh client address per call keeps the per-IP generation limit out of the way.
         String ip = "10.0." + (nextIp / 250) + "." + (nextIp++ % 250 + 1);
@@ -264,7 +265,7 @@ class AuthorizationMatrixIT extends PostgresIT {
         }
     }
 
-    private MockHttpServletRequestBuilder build(Route r, Long myFolder) {
+    private AbstractMockHttpServletRequestBuilder<?> build(Route r, Long myFolder) {
         String path = fill(r.path(), myFolder);
         if (r.body() != null && r.body().startsWith("multipart:")) {
             return multipart(path)

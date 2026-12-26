@@ -10,7 +10,7 @@ import com.andy.recallify.identity.service.UserService;
 import com.andy.recallify.shared.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -123,9 +123,9 @@ class PasswordResetSecurityIT extends PostgresIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"CorrectHorse9\",\"newPassword\":\"NewCorrect9\"}"))
                 .andExpect(status().isOk()).andReturn();
-        var tokens = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString());
-        String newAccessToken = tokens.get("accessToken").asText();
-        String newRefreshToken = tokens.get("refreshToken").asText();
+        var tokens = new tools.jackson.databind.json.JsonMapper().readTree(result.getResponse().getContentAsString());
+        String newAccessToken = tokens.get("accessToken").asString();
+        String newRefreshToken = tokens.get("refreshToken").asString();
 
         assertThat(newRefreshToken).isNotEqualTo(oldRefreshToken);
         mockMvc.perform(get("/api/folder/my").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))

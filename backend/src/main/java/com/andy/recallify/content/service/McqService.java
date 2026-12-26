@@ -16,7 +16,7 @@ import com.andy.recallify.content.repository.SetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.andy.recallify.generation.api.GenerationFailedException;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -55,7 +55,7 @@ public class McqService {
         List<Mcq> mcqs;
         try {
             mcqs = mcqParser.parse(rawJson, set);  // attach set to each item
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new GenerationFailedException(GenerationFailedException.Kind.INVALID_OUTPUT, "Generated content did not match the expected shape");
         }
 

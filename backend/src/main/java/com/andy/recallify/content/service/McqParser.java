@@ -2,17 +2,17 @@ package com.andy.recallify.content.service;
 
 import com.andy.recallify.content.model.Mcq;
 import com.andy.recallify.content.model.Set;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 public class McqParser {
-    public List<Mcq> parse(String rawJson, Set set) throws JsonProcessingException {
-        ObjectMapper mapper = new ObjectMapper();
+    public List<Mcq> parse(String rawJson, Set set) {
+        JsonMapper mapper = new JsonMapper();
         List<Mcq> dtos = mapper.readValue(rawJson, new TypeReference<>() {});
         return dtos.stream()
                 .map(dto -> {

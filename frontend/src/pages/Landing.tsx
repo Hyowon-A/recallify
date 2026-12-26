@@ -1,17 +1,91 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
   FileText,
+  LoaderCircle,
   RotateCcw,
   Sparkles,
   X,
 } from "lucide-react";
 
+import { READINESS_URL } from "../config";
+
 type Props = { onGetStarted: () => void };
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600";
+
+function ServerStatus() {
+  const [phase, setPhase] = useState<"hidden" | "waking" | "failed">("hidden");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const show = window.setTimeout(() => setPhase("waking"), 2_000);
+    const deadline = window.setTimeout(() => {
+      stop();
+      setPhase("failed");
+    }, 180_000); // a free Render instance can take minutes to boot
+
+    async function check() {
+      try {
+        const response = await fetch(READINESS_URL, { signal, cache: "no-store" });
+        // A cold host can return a loading page with HTTP 200.
+        if (response.ok && (await response.json())?.status === "UP") {
+          if (!signal.aborted) {
+            stop();
+            setPhase("hidden");
+          }
+          return;
+        }
+      } catch {
+        // Network failures and non-JSON startup responses can be temporary.
+      }
+      if (!signal.aborted) next = window.setTimeout(check, 5_000);
+    }
+
+    // Defer once so StrictMode's initial cleanup cancels the duplicate request.
+    let next = window.setTimeout(check, 0);
+    function stop() {
+      window.clearTimeout(next);
+      window.clearTimeout(show);
+      window.clearTimeout(deadline);
+      controller.abort();
+    }
+    return stop;
+  }, [attempt]);
+
+  return (
+    <div className="mt-3 flex min-h-6 flex-wrap items-center justify-center gap-2 text-sm text-ink-600">
+      <div role="status" className="flex items-center gap-2">
+        {phase === "waking" && (
+          <>
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+            Starting the server. This can take a few minutes.
+          </>
+        )}
+        {phase === "failed" && "The server isn’t responding. Check your connection and try again."}
+      </div>
+      {/* Stays mounted, and aria-disabled rather than disabled, so a retry keeps keyboard focus. */}
+      {(phase === "failed" || (phase === "waking" && attempt > 0)) && (
+        <button
+          type="button"
+          aria-disabled={phase === "waking"}
+          className={`font-semibold text-accent-600 underline aria-disabled:cursor-default aria-disabled:opacity-50 ${focusRing}`}
+          onClick={() => {
+            if (phase === "waking") return;
+            setPhase("waking");
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}
 
 function Demo() {
   const [mode, setMode] = useState<"mcq" | "card">("mcq");
@@ -212,7 +286,8 @@ export default function Landing({ onGetStarted }: Props) {
             How it works
           </a>
         </div>
-        <p className="mt-12 text-sm font-medium text-ink-500">Try it: this question was generated from the highlighted line.</p>
+        <ServerStatus />
+        <p className="mt-3 text-sm font-medium text-ink-500">Try it: this question was generated from the highlighted line.</p>
         <div className="mt-4">
           <Demo />
         </div>
