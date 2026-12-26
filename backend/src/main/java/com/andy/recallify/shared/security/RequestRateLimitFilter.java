@@ -1,6 +1,6 @@
 package com.andy.recallify.shared.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,10 +20,10 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
             "login", 10, "register", 5, "google", 10, "reset-send", 5, "reset-verify", 10, "generation", 5);
     private static final int GENERATION_ACCOUNT_LIMIT = 10;
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final RequestRateLimiter rateLimiter;
 
-    public RequestRateLimitFilter(ObjectMapper objectMapper, RequestRateLimiter rateLimiter) {
+    public RequestRateLimitFilter(JsonMapper objectMapper, RequestRateLimiter rateLimiter) {
         this.objectMapper = objectMapper;
         this.rateLimiter = rateLimiter;
     }

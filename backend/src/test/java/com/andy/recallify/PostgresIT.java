@@ -1,7 +1,7 @@
 package com.andy.recallify;
 
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Base class for integration tests: one real Postgres 17 (same major version as prod and Compose)
@@ -11,7 +11,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 public abstract class PostgresIT {
 
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
 
     static {
         POSTGRES.start(); // ponytail: stopped by Ryuk at JVM exit, not per class, so all ITs share one container
