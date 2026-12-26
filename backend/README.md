@@ -4,6 +4,8 @@ Spring Boot API: accounts, folders, sets, MCQs, flashcards, PDF generation with 
 
 Java 25 · Spring Boot 3.5 · PostgreSQL 17 · Flyway · PDFBox · Gemini API
 
+[Architecture and generation sequence](../docs/architecture.md) · [Testing](../docs/testing.md) · [Benchmarks](../docs/performance.md) · [Deployment](../docs/deployment.md)
+
 ## Run locally
 
 Needs Docker. From `backend/`:
@@ -78,7 +80,7 @@ Staging runs on Render from the `staging` branch (`render.yaml` at the repo root
 
 ## Authentication
 
-Send `Authorization: Bearer <accessToken>` on every route except the public ones: register, login, Google sign-in, refresh, the three password-reset routes, and `GET /actuator/health`.
+Send `Authorization: Bearer <accessToken>` on every route except the public ones: register, login, Google sign-in, refresh, the three password-reset routes, and `GET /actuator/health` and its probe paths.
 
 - **Access tokens** last 15 minutes, **refresh tokens** 7 days. They're told apart by the `token_type` claim; protected routes accept access tokens only.
 - **Refresh** (`POST /api/user/refresh`) accepts only the refresh token stored for that user. Logout clears it.
@@ -125,7 +127,7 @@ All routes are under `/api` except the `/ai` utilities.
 
 | Route | Does |
 | --- | --- |
-| `POST /generate-from-pdf` | Multipart `setId`, `count`, `level`, `file`: generate and save items |
+| `POST /generate-from-pdf` | Multipart `setId` (public UUID), `count`, `level`, `file`: generate and save items |
 | `GET /get/{setId}` | Items in a set |
 | `POST /SRS/update/{id}` | Record a review grade; the server computes the next interval |
 
