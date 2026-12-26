@@ -1,7 +1,7 @@
 package com.andy.recallify.generation.service;
 
 import com.andy.recallify.generation.api.GenerationFailedException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 class GeminiServiceTest {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final JsonMapper MAPPER = new JsonMapper();
 
     @Test
     void rejectsMissingApiKey() {
@@ -248,6 +248,17 @@ class GeminiServiceTest {
     @Test
     void malformedMcqOutputIsInvalidOutputAndNotRetried() throws Exception {
         try (StubGemini stub = new StubGemini("not json")) {
+            GeminiService service = service(stub);
+
+            assertThatThrownBy(() -> service.generateMcqs("text", 1L, "easy", 1L))
+                    .isInstanceOfSatisfying(GenerationFailedException.class,
+                            e -> org.assertj.core.api.Assertions.assertThat(e.kind()).isEqualTo(GenerationFailedException.Kind.INVALID_OUTPUT));
+        }
+    }
+
+    @Test
+    void arrayOfNonObjectsIsInvalidOutput() throws Exception {
+        try (StubGemini stub = new StubGemini("[1, 2]")) {
             GeminiService service = service(stub);
 
             assertThatThrownBy(() -> service.generateMcqs("text", 1L, "easy", 1L))

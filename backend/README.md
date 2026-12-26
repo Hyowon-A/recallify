@@ -2,7 +2,7 @@
 
 Spring Boot API: accounts, folders, sets, MCQs, flashcards, PDF generation with Gemini, spaced repetition and scores.
 
-Java 25 · Spring Boot 3.5 · PostgreSQL 17 · Flyway · PDFBox · Gemini API
+Java 25 · Spring Boot 4.2 · PostgreSQL 17 · Flyway · PDFBox · Gemini API
 
 ## Run locally
 
