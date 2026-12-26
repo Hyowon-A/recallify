@@ -41,7 +41,7 @@ flowchart TD
 | Layer | Tools |
 | --- | --- |
 | Client | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Recharts |
-| API | Java 25, Spring Boot, Spring Security, Spring Data JPA |
+| API | Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA |
 | Generation | Apache PDFBox, Gemini, Lucene text analysis |
 | Storage | PostgreSQL, Flyway |
 | Verification | JUnit, ArchUnit, Testcontainers, Vitest, GitHub Actions |
