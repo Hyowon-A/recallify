@@ -9,7 +9,7 @@ Turn a lecture PDF into a multiple-choice quiz or a set of flashcards. Answer a 
 
 ## Live demo
 
-[![Recallify landing page in dark mode — watch the demo on YouTube](docs/images/landing.webp)](https://youtu.be/Wrhy6g3bdos)
+<a href="https://youtu.be/Wrhy6g3bdos"><img src="docs/images/landing.webp" alt="Recallify landing page in dark mode — watch the demo on YouTube" width="800"></a>
 
 [▶ Watch the full demo on YouTube](https://youtu.be/Wrhy6g3bdos) · [Try Recallify](https://recallify.dev/) · [View the flashcard screenshot](docs/images/review.png)
 
@@ -24,27 +24,21 @@ To try it without an account, answer the stack question on the landing page, swi
 
 ## System architecture
 
-The React client calls a single Spring Boot application. The API extracts text with PDFBox, sends text to Gemini and stores generated items and review state in PostgreSQL.
+The React client calls a single Spring Boot application. The API extracts text with PDFBox, sends text to Gemini and stores generated items and review state in PostgreSQL. It sends password-reset codes over SMTP. The client is hosted on Vercel, the API on Render and the database on Neon.
 
-```mermaid
-flowchart TD
-    Web["React in the browser · Vercel"] -->|HTTPS| API["Spring Boot · Render"]
-    API -->|Queries and migrations| DB[("PostgreSQL · Neon")]
-    API -->|Text and prompts| AI["Gemini API"]
-    API -->|Password reset| Mail["SMTP"]
-```
+<img src="docs/images/system-architecture.svg" alt="System architecture: the user opens the React client, which calls the Spring Boot REST API over HTTPS. The API calls the Gemini API over HTTPS and PostgreSQL over JDBC with TLS." width="800">
 
 [Follow a PDF from upload to first review](docs/architecture.md) through the four Java contexts, their public interfaces and the database tables.
 
 ## Tech stack
 
-| Layer | Tools |
-| --- | --- |
-| Client | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Recharts |
-| API | Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA |
-| Generation | Apache PDFBox, Gemini, Lucene text analysis |
-| Storage | PostgreSQL, Flyway |
-| Verification | JUnit, ArchUnit, Testcontainers, Vitest, GitHub Actions |
+| Layer        | Tools                                                                            |
+| ------------ | -------------------------------------------------------------------------------- |
+| Client       | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Recharts |
+| API          | Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA                       |
+| Generation   | Apache PDFBox, Gemini, Lucene text analysis                                      |
+| Storage      | PostgreSQL, Flyway                                                               |
+| Verification | JUnit, ArchUnit, Testcontainers, Vitest, GitHub Actions                          |
 
 ## Engineering decisions
 
@@ -56,9 +50,11 @@ flowchart TD
 
 ## Performance optimisation
 
-A 20-question quiz can use two concurrent batches of ten. Recallify checks for repeated questions across batches and requests a refill if needed. A ten-question quiz skips the model planning call. Flashcards use a separate prompt.
+Running two batches of ten in parallel cuts median generation time for a 20-question quiz from **19.5 s to 10.9 s** (44%), measured over ten runs per mode in December 2026. This covers the model calls and merging, not upload, PDF extraction or database writes.
 
-[Compare sequential and concurrent generation](docs/performance.md) or measure the whole HTTP request, including PDF extraction and database writes.
+Recallify checks for repeated questions across batches and requests a refill if needed. A ten-question quiz skips the model planning call. Flashcards use a separate prompt.
+
+[See the per-run results and how to reproduce them](docs/performance.md), or measure the whole HTTP request, including PDF extraction and database writes.
 
 ## Testing strategy
 
@@ -97,15 +93,15 @@ Open [localhost:5173](http://localhost:5173). Compose starts the API on port 808
 
 ## Project structure
 
-| Path | Start here |
-| --- | --- |
-| [backend/](backend/README.md) | API routes, configuration and Maven commands |
-| [frontend/](frontend/README.md) | React pages, authentication and client configuration |
-| [docs/](docs/architecture.md) | System diagrams and implementation notes |
-| [backend/benchmarks/](backend/benchmarks/README.md) | HTTP benchmark instructions |
-| [.github/workflows/](.github/workflows/) | CI definitions |
+| Path                                                | Start here                                           |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| [backend/](backend/README.md)                       | API routes, configuration and Maven commands         |
+| [frontend/](frontend/README.md)                     | React pages, authentication and client configuration |
+| [docs/](docs/architecture.md)                       | System diagrams and implementation notes             |
+| [backend/benchmarks/](backend/benchmarks/README.md) | HTTP benchmark instructions                          |
+| [.github/workflows/](.github/workflows/)            | CI definitions                                       |
 
 ## Future improvements
 
-- Save a reproducible benchmark report with a shareable input and per-run timings.
+- Repeat the generation benchmark with a PDF that can be published alongside the results.
 - Test recovery when the browser loses its connection after the server has saved a set.

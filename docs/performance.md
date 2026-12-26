@@ -16,9 +16,27 @@ The [default configuration](../backend/src/main/resources/application.yml) allow
 | Refill | One extra round requests the shortfall plus two candidates. Too few unique questions after that fails the request. |
 | Provider retries | HTTP 429 and 5xx responses can trigger up to three attempts per call. Retry delays contribute to wall time. |
 
-## Historical result
+## Result
 
-The original project measurement reported a drop in median quiz generation time from **25 s to 9 s** (64%). The original input, sample count, timing boundary and raw runs are unavailable here. Treat this as a historical observation. It cannot establish how much time batching alone saved or predict current hosted latency.
+Running the two batches in parallel cut median generation time for a 20-question quiz from **19.5 s to 10.9 s** (44%). All 20 generations succeeded.
+
+| Mode | Median | Mean | Min | Max | Succeeded |
+| --- | --- | --- | --- | --- | --- |
+| Sequential | 19.5 s | 19.4 s | 17.5 s | 20.5 s | 10/10 |
+| Concurrent | 10.9 s | 11.3 s | 9.6 s | 14.6 s | 10/10 |
+
+Measured on 26 December 2026 at commit `1790f2b` with `gemini-3.5-flash-lite`, normal difficulty and a PDF containing 10,732 characters of text. The benchmark ran on a development machine against the live Gemini API and alternated the two modes. Longer documents and hosted requests may take longer.
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Concurrent (s) | 12.3 | 14.6 | 12.2 | 11.5 | 9.6 | 11.0 | 10.6 | 10.8 | 10.5 | 10.4 |
+| Sequential (s) | 19.7 | 19.3 | 19.7 | 19.5 | 19.0 | 20.5 | 20.1 | 19.6 | 19.0 | 17.5 |
+
+Medians use the unrounded timings. Round 2 of the concurrent runs was the only one that needed a refill, which added 4.6 s.
+
+### Would more batches be faster?
+
+Splitting the quiz into more, smaller batches could shorten generation further, because each call writes fewer questions. The trade-off is repetition: batches run independently, so they are more likely to generate the same questions unless the study notes are divided across them. Recallify's planning step gives each batch its own section of the notes for this reason. More batches also leave less text for each one, and any duplicates removed can trigger a refill, which cancels out some of the time saved. Only two batches have been benchmarked here.
 
 ## Compare the two execution modes
 
