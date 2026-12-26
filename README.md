@@ -9,7 +9,7 @@ Turn a lecture PDF into a multiple-choice quiz or a set of flashcards. Answer a 
 
 ## Live demo
 
-[![Watch the Recallify demo on YouTube](docs/images/quiz.png)](https://youtu.be/Wrhy6g3bdos)
+[![Recallify landing page in dark mode — watch the demo on YouTube](docs/images/landing.webp)](https://youtu.be/Wrhy6g3bdos)
 
 [▶ Watch the full demo on YouTube](https://youtu.be/Wrhy6g3bdos) · [Try Recallify](https://recallify.dev/) · [View the flashcard screenshot](docs/images/review.png)
 
