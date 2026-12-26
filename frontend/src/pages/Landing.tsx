@@ -27,7 +27,7 @@ function ServerStatus() {
     const deadline = window.setTimeout(() => {
       stop();
       setPhase("failed");
-    }, 60_000);
+    }, 180_000); // a free Render instance can take minutes to boot
 
     async function check() {
       try {
@@ -58,27 +58,30 @@ function ServerStatus() {
   }, [attempt]);
 
   return (
-    <div role="status" className="mt-3 flex min-h-6 flex-wrap items-center justify-center gap-2 text-sm text-ink-600">
-      {phase === "waking" && (
-        <>
-          <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
-          The demo server is waking up. This may take up to a minute.
-        </>
-      )}
-      {phase === "failed" && (
-        <>
-          We couldn’t reach the server. You can still try the demo below.
-          <button
-            type="button"
-            className={`font-semibold text-accent-600 underline ${focusRing}`}
-            onClick={() => {
-              setPhase("waking");
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Retry
-          </button>
-        </>
+    <div className="mt-3 flex min-h-6 flex-wrap items-center justify-center gap-2 text-sm text-ink-600">
+      <div role="status" className="flex items-center gap-2">
+        {phase === "waking" && (
+          <>
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+            Starting the server. This can take a few minutes.
+          </>
+        )}
+        {phase === "failed" && "The server isn’t responding. Check your connection and try again."}
+      </div>
+      {/* Stays mounted, and aria-disabled rather than disabled, so a retry keeps keyboard focus. */}
+      {(phase === "failed" || (phase === "waking" && attempt > 0)) && (
+        <button
+          type="button"
+          aria-disabled={phase === "waking"}
+          className={`font-semibold text-accent-600 underline aria-disabled:cursor-default aria-disabled:opacity-50 ${focusRing}`}
+          onClick={() => {
+            if (phase === "waking") return;
+            setPhase("waking");
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Retry
+        </button>
       )}
     </div>
   );
