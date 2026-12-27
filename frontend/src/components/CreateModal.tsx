@@ -24,6 +24,8 @@ type Level = "easy" | "normal" | "hard";
 const LEVEL_LABEL: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 const GENERATION_ERROR = {
   busy: "The server is busy. Please try again shortly.",
+  alreadyRunning: "You already have a set being generated. Wait for it to finish, then try again.",
+  tooManyAttempts: "Too many attempts. Please wait a minute and try again.",
   tooLarge: "Choose a PDF up to 5 MB.",
   failed: "Couldn't generate your set. Please try again.",
   duplicateTitle: "You already have a set with this title.",
@@ -160,7 +162,10 @@ export default function CreateModal({
       });
 
       if (!genRes.ok) {
+        if (genRes.status === 409) failure = "alreadyRunning";
         if (genRes.status === 413) failure = "tooLarge";
+        // The monthly quota is also a 429, but has no Retry-After.
+        if (genRes.status === 429 && genRes.headers.has("Retry-After")) failure = "tooManyAttempts";
         if (genRes.status === 503 && genRes.headers.has("Retry-After")) failure = "busy";
         throw new Error(
           (await responseError(genRes)) || `Generation failed (${genRes.status})`,

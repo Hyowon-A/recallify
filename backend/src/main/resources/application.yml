@@ -47,6 +47,9 @@ server:
   port: ${PORT:8080}
   shutdown: graceful
   forward-headers-strategy: native
+  tomcat:
+    # Read off a rejected upload so the browser gets the error response instead of a connection reset.
+    max-swallow-size: 6MB
 
 management:
   endpoints:

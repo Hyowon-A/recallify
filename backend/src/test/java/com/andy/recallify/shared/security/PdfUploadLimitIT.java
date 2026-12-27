@@ -11,10 +11,16 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +56,48 @@ class PdfUploadLimitIT extends PostgresIT {
             assertThat(upload(client, token, limit)).isEqualTo(200);
             assertThat(upload(client, token, limit + 1)).isEqualTo(413);
             verify(pdf).extractTextFromPdf(any());
+        } finally {
+            users.deleteById(user.getId());
+        }
+    }
+
+    /** Writes the whole body before reading, as a browser may: fails if the server cuts the upload short. */
+    @Test
+    void rejectedFiveMiBUploadStillGetsItsResponse() throws Exception {
+        User user = new User();
+        user.setEmail("upload-rejected@example.com");
+        user.setName("Upload Test");
+        user.setPassword("unused");
+        user = users.saveAndFlush(user);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        String token = jwt.generateAccessToken(user.getId(), user.getSessionVersion());
+        when(pdf.extractTextFromPdf(any())).thenAnswer(call -> {
+            started.countDown();
+            release.await(20, TimeUnit.SECONDS);
+            return "extracted";
+        });
+        try (var pool = Executors.newSingleThreadExecutor();
+             HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
+            try (Socket socket = new Socket("127.0.0.1", port)) {
+                var first = pool.submit(() -> upload(client, token, 1));
+                assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+                socket.setSoTimeout(10_000);
+                int size = 5 * 1024 * 1024;
+                var out = socket.getOutputStream();
+                out.write(("POST /api/upload/pdf HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token
+                        + "\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: " + size + "\r\n\r\n").getBytes());
+                for (int sent = 0; sent < size; sent += 64 * 1024) {
+                    out.write(new byte[64 * 1024]);
+                    Thread.sleep(10); // network pace, so socket buffers cannot hide an early close
+                }
+                var status = new BufferedReader(new InputStreamReader(socket.getInputStream())).readLine();
+                assertThat(status).startsWith("HTTP/1.1 409");
+                release.countDown();
+                assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            } finally {
+                release.countDown();
+            }
         } finally {
             users.deleteById(user.getId());
         }
