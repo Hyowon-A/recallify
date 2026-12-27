@@ -14,12 +14,15 @@ import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 
 public class RequestRateLimitFilter extends OncePerRequestFilter {
     private static final Map<String, Integer> IP_LIMITS = Map.of(
             "login", 10, "register", 5, "google", 10, "reset-send", 5, "reset-verify", 10, "generation", 5);
     private static final int GENERATION_ACCOUNT_LIMIT = 10;
 
+    // One filter per API instance. All synchronous generation and PDF routes share these slots.
+    private final Semaphore generationSlots = new Semaphore(2);
     private final JsonMapper objectMapper;
     private final RequestRateLimiter rateLimiter;
 
@@ -52,7 +55,25 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
             objectMapper.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."));
             return;
         }
-        chain.doFilter(request, response);
+        if (!bucket.equals("generation")) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // Reject before multipart parsing, PDF extraction and the monthly quota update.
+        if (!generationSlots.tryAcquire()) {
+            response.setStatus(503);
+            response.setContentType("application/problem+json");
+            response.setHeader("Retry-After", "5");
+            objectMapper.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Generation is busy. Please try again shortly."));
+            return;
+        }
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            generationSlots.release();
+        }
     }
 
     // Match the decoded path Spring MVC routes on, so encoded variants of a route can't skip the limit.

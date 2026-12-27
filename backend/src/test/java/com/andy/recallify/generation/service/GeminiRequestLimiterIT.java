@@ -92,7 +92,7 @@ class GeminiRequestLimiterIT extends PostgresIT {
     @Test
     void concurrentRequestsNeverExceedTheLimit() throws Exception {
         Long email = newUser("race@example.com");
-        int attempts = LIMIT + 20;
+        int attempts = 80;
         var pool = Executors.newFixedThreadPool(16);
         var allowed = new AtomicInteger();
         var rejected = new AtomicInteger();

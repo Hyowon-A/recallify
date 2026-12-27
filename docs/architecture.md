@@ -56,7 +56,7 @@ sequenceDiagram
 ```
 
 - [CreateModal](../frontend/src/components/CreateModal.tsx) posts `file`, `setId`, `count` and `level` as multipart form data. The folder ID used to create a set is numeric. The returned set ID is a UUID.
-- [PdfUploadService](../backend/src/main/java/com/andy/recallify/generation/service/PdfUploadService.java) reads up to 50 pages and returns at most 60,000 characters. The [multipart limits](../backend/src/main/resources/application.yml) cap both the file and the entire request at 20 MB. Use a PDF with selectable text. This path has no OCR stage.
+- [PdfUploadService](../backend/src/main/java/com/andy/recallify/generation/service/PdfUploadService.java) reads up to 50 pages and returns at most 60,000 characters. The [multipart limits](../backend/src/main/resources/application.yml) allow 5 MB per file and 6 MB for the entire request including form fields. Use a PDF with selectable text. This path has no OCR stage.
 - [GeminiService](../backend/src/main/java/com/andy/recallify/generation/service/GeminiService.java) skips model planning for a single batch or a single text segment. If planning cannot supply usable ranges, it can divide segments locally. Insufficient unique questions after refill cause a generation error.
 - [FlashcardService](../backend/src/main/java/com/andy/recallify/content/service/FlashcardService.java) uses `POST /api/flashcard/generate-from-pdf`. The flashcard prompt bypasses the MCQ planning, parallel batch and refill steps.
 

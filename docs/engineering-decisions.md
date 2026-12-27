@@ -6,7 +6,7 @@
 
 Creating a quiz involves ownership, provider calls, quota accounting and scheduling. The [content services](../backend/src/main/java/com/andy/recallify/content/service/) coordinate those steps through Java interfaces. A single application keeps local setup small and lets tests exercise the entire request against one database.
 
-The trade-off is shared capacity. A burst of model calls uses the same application resources as folder reads. [ArchUnit](../backend/src/test/java/com/andy/recallify/ContextBoundaryTest.java) catches forbidden dependencies at build time. It cannot isolate CPU or memory. The per-request batch limit also leaves process-wide concurrency dependent on incoming traffic.
+The trade-off is shared capacity. A burst of model calls uses the same application resources as folder reads. [ArchUnit](../backend/src/test/java/com/andy/recallify/ContextBoundaryTest.java) catches forbidden dependencies at build time. It cannot isolate CPU or memory. A shared semaphore admits two concurrent generation or PDF extraction requests per API instance. Additional requests receive HTTP 503 before monthly quota accounting. Each quiz can still run two Gemini batches in parallel. Multiple replicas would need shared coordination to preserve the same global limit.
 
 ## Public links and ownership
 

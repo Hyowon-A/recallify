@@ -44,7 +44,7 @@ The React client calls a single Spring Boot application. The API extracts text w
 
 **Keep domain boundaries inside one deployable API.** Content coordinates generation and study through Java interfaces. ArchUnit checks these dependencies during tests. The modules share a process, so a slow generation request still consumes resources alongside ordinary reads.
 
-**Separate a generation from a provider call.** A user spends one quota unit per accepted generation, even if the model needs multiple calls. The quota is 60 per user per UTC calendar month. A failed provider call can still consume that unit.
+**Separate a generation from a provider call.** A user spends one quota unit per accepted generation, even if the model needs multiple calls. The quota is 10 per user per UTC calendar month. A failed provider call can still consume that unit.
 
 [Read the trade-offs](docs/engineering-decisions.md) around ownership, failure recovery and scheduling.
 

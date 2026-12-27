@@ -36,7 +36,7 @@ Set environment variables, or put them in `backend/.env`. `.env.example` lists e
 | `GOOGLE_CLIENT_ID` | Google sign-in; must match the frontend's `VITE_GOOGLE_CLIENT_ID` |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP for password-reset codes |
 
-Built-in limits: 20 MB uploads, text from the first 50 PDF pages, 60 generations per user per month.
+Built-in limits: 5 MB per PDF, text from the first 50 pages, 10 generations per user per UTC calendar month. Generation and PDF extraction share two concurrent slots per API instance. A busy server returns 503 with `Retry-After` and does not charge the monthly quota.
 
 ## Code layout
 

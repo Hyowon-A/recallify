@@ -12,7 +12,7 @@ import java.time.ZoneOffset;
 /** Monthly quota in generations: one unit per user request, regardless of provider calls. */
 @Service
 public class GeminiRequestLimiter {
-    public static final int MONTHLY_LIMIT = 60;
+    public static final int MONTHLY_LIMIT = 10;
     private final IdentityUserLookup users;
 
     /** Kill switch: GENERATION_ENABLED=false rejects every generation before it is charged. */
