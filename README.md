@@ -70,6 +70,8 @@ npm --prefix frontend run build
 
 ## CI/CD and deployment
 
+<img src="docs/images/deployment.drawio.svg" alt="Deployment flow: a developer pushes a feature branch to GitHub and opens a PR to staging. GitHub Actions runs CI, and merging deploys to staging. A release PR from staging to main runs CI again, and production deploys from main. The frontend is hosted on Vercel, the backend on Render and PostgreSQL on Neon." width="800">
+
 GitHub Actions checks changes by directory. The backend workflow builds the container and scans runtime dependencies. The frontend workflow audits production packages, lints, tests and builds the client. The [deployment guide](docs/deployment.md) separates these checks from Render's staging configuration and Vercel's frontend settings.
 
 ## Local development

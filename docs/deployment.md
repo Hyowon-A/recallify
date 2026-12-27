@@ -2,6 +2,8 @@
 
 [Local setup](../README.md#local-development) · [Testing](testing.md) · [Backend configuration](../backend/README.md#configuration)
 
+<img src="images/deployment.drawio.svg" alt="Deployment flow: a developer pushes a feature branch to GitHub and opens a PR to staging. GitHub Actions runs CI, and merging deploys to staging. A release PR from staging to main runs CI again, and production deploys from main. The frontend is hosted on Vercel, the backend on Render and PostgreSQL on Neon." width="800">
+
 ## Which changes run CI?
 
 Both workflows accept manual dispatch. Automatic runs cover pull requests and pushes to `main` when paths match. Each workflow includes its own YAML file in its filter. Editing only the root README or `docs/` does not trigger either workflow. Editing `backend/benchmarks/README.md` matches the backend filter.
