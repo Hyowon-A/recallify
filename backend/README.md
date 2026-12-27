@@ -66,6 +66,8 @@ Flyway migrates the schema at startup from `src/main/resources/db/migration/` (`
 | `make unit-test-coverage` | `verify` plus a JaCoCo summary; report in `target/site/jacoco/index.html` |
 | `make scan` | OSV-Scanner on runtime dependencies (needs Docker) |
 
+`make test` here runs unit tests only. From the repo root, `make test` runs the backend unit and integration tests, then the frontend tests.
+
 Single test: `./mvnw test -Dtest=SetServiceTest#methodName`.
 Integration tests share one container, so tests that commit must delete their rows.
 

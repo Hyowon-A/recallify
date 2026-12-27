@@ -2,20 +2,6 @@
 
 [Architecture](architecture.md) · [HTTP benchmark](../backend/benchmarks/README.md)
 
-## Where the time goes
-
-For a 20-question quiz, [GeminiService](../backend/src/main/java/com/andy/recallify/generation/service/GeminiService.java) can plan two topics and submit two ten-question requests to a per-generation executor. It waits for both futures, then merges their results. If batches take 6 and 8 seconds, the ideal batch stage takes about 8 seconds instead of 14. This example illustrates overlap. Planning, retries, merging and a possible refill add time.
-
-The [default configuration](../backend/src/main/resources/application.yml) allows up to two batches and 20 questions. One batch has no second call to overlap. Flashcards follow a different prompt path.
-
-| Stage | What to inspect |
-| --- | --- |
-| Planning | The planner assigns ranges of numbered text segments. Missing ranges can fall back to even divisions. |
-| Parallel work | Compare the logged batch wall time with the individual batch durations. A slow branch delays the join. |
-| Deduplication | Jaccard or cosine similarity of at least 0.80 can flag a duplicate. Check `uniqueAfterBatches`. |
-| Refill | One extra round requests the shortfall plus two candidates. Too few unique questions after that fails the request. |
-| Provider retries | HTTP 429 and 5xx responses can trigger up to three attempts per call. Retry delays contribute to wall time. |
-
 ## Result
 
 Running the two batches in parallel cut median generation time for a 20-question quiz from **19.5 s to 10.9 s** (44%). All 20 generations succeeded.
@@ -34,6 +20,20 @@ Measured on 26 December 2026 at commit `1790f2b` with `gemini-3.5-flash-lite`, n
 
 Medians use the unrounded timings. Round 2 of the concurrent runs was the only one that needed a refill, which added 4.6 s.
 
+## Where the time goes
+
+For a 20-question quiz, [GeminiService](../backend/src/main/java/com/andy/recallify/generation/service/GeminiService.java) can plan two topics and submit two ten-question requests to a per-generation executor. It waits for both futures, then merges their results. The slower batch therefore sets the time for that stage. Planning, retries, merging and a possible refill add to it.
+
+The [default configuration](../backend/src/main/resources/application.yml) allows up to two batches and 20 questions. One batch has no second call to overlap. Flashcards follow a different prompt path.
+
+| Stage | What to inspect |
+| --- | --- |
+| Planning | The planner assigns ranges of numbered text segments. Missing ranges can fall back to even divisions. |
+| Parallel work | Compare the logged batch wall time with the individual batch durations. A slow branch delays the join. |
+| Deduplication | Jaccard or cosine similarity of at least 0.80 can flag a duplicate. Check `uniqueAfterBatches`. |
+| Refill | One extra round requests the shortfall plus two candidates. Too few unique questions after that fails the request. |
+| Provider retries | HTTP 429 and 5xx responses can trigger up to three attempts per call. Retry delays contribute to wall time. |
+
 ### Would more batches be faster?
 
 Splitting the quiz into more, smaller batches could shorten generation further, because each call writes fewer questions. The trade-off is repetition: batches run independently, so they are more likely to generate the same questions unless the study notes are divided across them. Recallify's planning step gives each batch its own section of the notes for this reason. More batches also leave less text for each one, and any duplicates removed can trigger a refill, which cancels out some of the time saved. Only two batches have been benchmarked here.
@@ -44,8 +44,12 @@ Splitting the quiz into more, smaller batches could shorten generation further, 
 
 ```bash
 cd backend
-./mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true -Druns=5 -Dcount=20
+./mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true -Druns=10 -Dcount=20
 ```
+
+This is the command behind the result above. It makes 20 generations, ten per mode, and took about five minutes. Lower `-Druns` for a cheaper check.
+
+The benchmark reads the whole PDF and skips the app's limits of 50 pages and 60,000 characters. Use a PDF within both limits, or the timings will cover more text than the app would send.
 
 The timer surrounds `generateMcqs`. It excludes PDF extraction, HTTP upload, database writes and review initialisation. The benchmark uses normal difficulty and prints each duration, mean, minimum, maximum and success count for each mode. Inspect the success counts even when Maven exits successfully. The test catches generation exceptions and omits failed runs from the timing summary.
 
