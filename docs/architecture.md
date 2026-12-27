@@ -6,12 +6,7 @@
 
 The API runs as one Spring Boot process. Arrows below show Java dependencies between contexts. Calls within the process do not cross a network.
 
-```mermaid
-flowchart TD
-    C["Content"] -->|GenerationApi| G["Generation"]
-    C -->|StudyProgressApi and ScoreApi| S["Study"]
-    G -->|IdentityUserLookup| I["Identity"]
-```
+<img src="images/backend-modular-monolith.drawio.svg" alt="Dependencies between the four backend contexts: Content calls Generation through GenerationApi and Study through StudyProgressApi and ScoreApi. Generation calls Identity through IdentityUserLookup." width="700">
 
 | Context | What it owns | Entry point |
 | --- | --- | --- |
@@ -67,20 +62,9 @@ sequenceDiagram
 
 ## What persists
 
-The [Flyway baseline](../backend/src/main/resources/db/migration/V1__baseline.sql) uses numeric foreign keys. Folders and sets also carry unique public UUIDs. This diagram covers the study data and omits account recovery.
+The [Flyway baseline](../backend/src/main/resources/db/migration/V1__baseline.sql) uses numeric foreign keys. Folders and sets also carry unique public UUIDs. The diagram shows every table in that baseline. Select it to view it full size.
 
-```mermaid
-erDiagram
-    USERS ||--o{ FOLDERS : owns
-    USERS ||--o{ SETS : owns
-    FOLDERS ||--o{ SETS : contains
-    SETS ||--o{ MCQS : contains
-    SETS ||--o{ FLASHCARDS : contains
-    MCQS ||--o| MCQ_SRS : schedules
-    FLASHCARDS ||--o| FLASHCARD_SRS : schedules
-    USERS ||--o{ SCORES : earns
-    SETS ||--o{ SCORES : records
-```
+<a href="images/erd_v1.svg"><img src="images/erd_v1.svg" alt="Database schema: users own folders, sets, scores and password reset codes. Folders contain sets. Sets contain MCQs and flashcards and record scores. Each MCQ and flashcard links to its own spaced-repetition row." width="100%"></a>
 
 Each item has at most one scheduling row. Copying a public set creates new items with their own progress. A quiz score belongs to a user and a set. The API can return a caller's score history without mixing in other users’ attempts.
 

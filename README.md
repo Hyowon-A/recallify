@@ -11,7 +11,7 @@ Turn a lecture PDF into a multiple-choice quiz or a set of flashcards. Answer a 
 
 <a href="https://youtu.be/Wrhy6g3bdos"><img src="docs/images/landing.webp" alt="Recallify landing page in dark mode — watch the demo on YouTube" width="800"></a>
 
-[▶ Watch the full demo on YouTube](https://youtu.be/Wrhy6g3bdos) · [Try Recallify](https://recallify.dev/) · [View the flashcard screenshot](docs/images/review.png)
+[▶ Watch the full demo on YouTube](https://youtu.be/Wrhy6g3bdos) · [Try Recallify](https://recallify.dev/)
 
 To try it without an account, answer the stack question on the landing page, switch to **Flashcard**, then select **Show answer**. The example works in your browser while the hosted API starts. This can take a few minutes after inactivity.
 
