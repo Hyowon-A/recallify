@@ -71,6 +71,7 @@ public class SecurityConfig {
         cfg.setAllowedOrigins(List.of(origins));
         cfg.setAllowedMethods(List.of("GET","POST","PUT","DELETE","OPTIONS"));
         cfg.setAllowedHeaders(List.of("Authorization","Content-Type"));
+        cfg.setExposedHeaders(List.of("Retry-After"));
         cfg.setAllowCredentials(true);
         cfg.setMaxAge(3600L); // browsers reuse a preflight result for an hour (Chrome caps it at 2 h) instead of repeating OPTIONS
 

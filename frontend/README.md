@@ -4,13 +4,15 @@ React client: landing page, sign-in, folders and sets, PDF generation, quizzes a
 
 React 19 · TypeScript · Vite · Tailwind CSS · TanStack Query · React Router · Recharts
 
+[Interactive demo](../README.md#live-demo) · [Generation sequence](../docs/architecture.md) · [Server readiness](../docs/deployment.md#readiness-and-cold-starts)
+
 ## Run locally
 
 Start the backend first (`cd ../backend && make up`), then:
 
 ```bash
 npm install
-npm run dev     # http://localhost:5173, proxies /api to localhost:8080
+npm run dev     # http://localhost:5173, proxies /api and /actuator/health/readiness to localhost:8080
 ```
 
 | Command | Does |

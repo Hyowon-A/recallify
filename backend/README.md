@@ -4,6 +4,8 @@ Spring Boot API: accounts, folders, sets, MCQs, flashcards, PDF generation with 
 
 Java 25 · Spring Boot 4.2 · PostgreSQL 17 · Flyway · PDFBox · Gemini API
 
+[Architecture and generation sequence](../docs/architecture.md) · [Testing](../docs/testing.md) · [Benchmarks](../docs/performance.md) · [Deployment](../docs/deployment.md)
+
 ## Run locally
 
 Needs Docker. From `backend/`:
@@ -32,13 +34,16 @@ Set environment variables, or put them in `backend/.env`. `.env.example` lists e
 | `GEMINI_API_KEY` | Gemini key for generation |
 | `GENERATION_ENABLED` | `false` turns generation off (routes return 503); needs a restart |
 | `GOOGLE_CLIENT_ID` | Google sign-in; must match the frontend's `VITE_GOOGLE_CLIENT_ID` |
-| `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP for password-reset codes |
+| `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP for password-reset codes. Free Render instances block port 587; use a provider that accepts 2525 |
+| `MAIL_FROM` | Sender address verified with the SMTP provider; defaults to `SPRING_MAIL_USERNAME` |
 
-Built-in limits: 20 MB uploads, text from the first 50 PDF pages, 60 generations per user per month.
+Built-in limits: 5 MB per PDF, text from the first 50 pages, 10 generations per user per UTC calendar month. Generation and PDF extraction share two concurrent slots per API instance, and each account can have one request waiting or running (a second returns 409). A request waits up to 20 seconds for a slot, then returns 503 with `Retry-After`. Neither response charges the monthly quota.
 
 ## Code layout
 
 Base package `com.andy.recallify`, split into four contexts:
+
+<img src="../docs/images/backend-modular-monolith.drawio.svg" alt="Dependencies between the four backend contexts: Content calls Generation through GenerationApi and Study through StudyProgressApi and ScoreApi. Generation calls Identity through IdentityUserLookup." width="700">
 
 | Context | Owns |
 | --- | --- |
@@ -62,6 +67,8 @@ Flyway migrates the schema at startup from `src/main/resources/db/migration/` (`
 | `make unit-test-coverage` | `verify` plus a JaCoCo summary; report in `target/site/jacoco/index.html` |
 | `make scan` | OSV-Scanner on runtime dependencies (needs Docker) |
 
+`make test` here runs unit tests only. From the repo root, `make test` runs the backend unit and integration tests, then the frontend tests.
+
 Single test: `./mvnw test -Dtest=SetServiceTest#methodName`.
 Integration tests share one container, so tests that commit must delete their rows.
 
@@ -78,7 +85,7 @@ Staging runs on Render from the `staging` branch (`render.yaml` at the repo root
 
 ## Authentication
 
-Send `Authorization: Bearer <accessToken>` on every route except the public ones: register, login, Google sign-in, refresh, the three password-reset routes, and `GET /actuator/health`.
+Send `Authorization: Bearer <accessToken>` on every route except the public ones: register, login, Google sign-in, refresh, the three password-reset routes, and `GET /actuator/health` and its probe paths.
 
 - **Access tokens** last 15 minutes, **refresh tokens** 7 days. They're told apart by the `token_type` claim; protected routes accept access tokens only.
 - **Refresh** (`POST /api/user/refresh`) accepts only the refresh token stored for that user. Logout clears it.
@@ -125,7 +132,7 @@ All routes are under `/api` except the `/ai` utilities.
 
 | Route | Does |
 | --- | --- |
-| `POST /generate-from-pdf` | Multipart `setId`, `count`, `level`, `file`: generate and save items |
+| `POST /generate-from-pdf` | Multipart `setId` (public UUID), `count`, `level`, `file`: generate and save items |
 | `GET /get/{setId}` | Items in a set |
 | `POST /SRS/update/{id}` | Record a review grade; the server computes the next interval |
 
