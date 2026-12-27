@@ -92,8 +92,8 @@ class RequestRateLimitSecurityIT extends PostgresIT {
         String token = tokenFor("quota@example.com");
         mockMvc.perform(get("/api/generation/requestsRemaining").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.remaining").value(60))
-                .andExpect(jsonPath("$.limit").value(60));
+                .andExpect(jsonPath("$.remaining").value(10))
+                .andExpect(jsonPath("$.limit").value(10));
         mockMvc.perform(get("/api/generation/requestsRemaining")).andExpect(status().isUnauthorized());
     }
 

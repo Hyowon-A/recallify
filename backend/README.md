@@ -34,9 +34,10 @@ Set environment variables, or put them in `backend/.env`. `.env.example` lists e
 | `GEMINI_API_KEY` | Gemini key for generation |
 | `GENERATION_ENABLED` | `false` turns generation off (routes return 503); needs a restart |
 | `GOOGLE_CLIENT_ID` | Google sign-in; must match the frontend's `VITE_GOOGLE_CLIENT_ID` |
-| `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP for password-reset codes |
+| `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP for password-reset codes. Free Render instances block port 587; use a provider that accepts 2525 |
+| `MAIL_FROM` | Sender address verified with the SMTP provider; defaults to `SPRING_MAIL_USERNAME` |
 
-Built-in limits: 20 MB uploads, text from the first 50 PDF pages, 60 generations per user per month.
+Built-in limits: 5 MB per PDF, text from the first 50 pages, 10 generations per user per UTC calendar month. Generation and PDF extraction share two concurrent slots per API instance, and each account can have one request waiting or running (a second returns 409). A request waits up to 20 seconds for a slot, then returns 503 with `Retry-After`. Neither response charges the monthly quota.
 
 ## Code layout
 

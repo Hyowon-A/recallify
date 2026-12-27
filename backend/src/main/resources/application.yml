@@ -36,8 +36,8 @@ spring:
   servlet:
     multipart:
       enabled: true
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 5MB
+      max-request-size: 6MB # allow multipart headers and other fields alongside a 5 MB PDF
 
   lifecycle:
     # Keep below the platform's SIGTERM->SIGKILL delay (Render default 30 s).
@@ -47,6 +47,9 @@ server:
   port: ${PORT:8080}
   shutdown: graceful
   forward-headers-strategy: native
+  tomcat:
+    # Read off a rejected upload so the browser gets the error response instead of a connection reset.
+    max-swallow-size: 6MB
 
 management:
   endpoints:

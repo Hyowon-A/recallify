@@ -14,12 +14,23 @@ import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 public class RequestRateLimitFilter extends OncePerRequestFilter {
     private static final Map<String, Integer> IP_LIMITS = Map.of(
             "login", 10, "register", 5, "google", 10, "reset-send", 5, "reset-verify", 10, "generation", 5);
     private static final int GENERATION_ACCOUNT_LIMIT = 10;
 
+    // One filter per API instance. All synchronous generation and PDF routes share these slots.
+    // Fair, so waiting requests are served in arrival order.
+    private final Semaphore generationSlots = new Semaphore(2, true);
+    // Accounts with a generation waiting or running: one each, so nobody can hold every slot.
+    private final Set<Long> activeAccounts = ConcurrentHashMap.newKeySet();
+    // How long a request waits for a slot before 503. Tests shorten it.
+    long slotWaitMillis = 20_000;
     private final JsonMapper objectMapper;
     private final RequestRateLimiter rateLimiter;
 
@@ -38,21 +49,61 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
         }
 
         long retryAfter = rateLimiter.hit(bucket + "-ip:" + request.getRemoteAddr(), IP_LIMITS.get(bucket));
-        if (retryAfter == 0 && bucket.equals("generation")) {
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication != null && authentication.isAuthenticated()
-                    && authentication.getPrincipal() instanceof Long account) {
-                retryAfter = rateLimiter.hit("generation-account:" + account, GENERATION_ACCOUNT_LIMIT);
-            }
+        Long account = bucket.equals("generation") ? authenticatedAccount() : null;
+        if (retryAfter == 0 && account != null) {
+            retryAfter = rateLimiter.hit("generation-account:" + account, GENERATION_ACCOUNT_LIMIT);
         }
         if (retryAfter > 0) {
-            response.setStatus(429);
-            response.setContentType("application/problem+json");
             response.setHeader("Retry-After", Long.toString(retryAfter));
-            objectMapper.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."));
+            reject(response, HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later.");
             return;
         }
-        chain.doFilter(request, response);
+        // Without an account a generation request goes straight on to its 401 and never takes a slot.
+        if (account == null) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // Wait or reject before multipart parsing, PDF extraction and the monthly quota update.
+        if (!activeAccounts.add(account)) {
+            reject(response, HttpStatus.CONFLICT, "You already have a generation in progress.");
+            return;
+        }
+        try {
+            if (!acquireSlot()) {
+                response.setHeader("Retry-After", "5");
+                reject(response, HttpStatus.SERVICE_UNAVAILABLE, "Generation is busy. Please try again shortly.");
+                return;
+            }
+            try {
+                chain.doFilter(request, response);
+            } finally {
+                generationSlots.release();
+            }
+        } finally {
+            activeAccounts.remove(account);
+        }
+    }
+
+    private boolean acquireSlot() {
+        try {
+            return generationSlots.tryAcquire(slotWaitMillis, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private static Long authenticatedAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof Long account ? account : null;
+    }
+
+    private void reject(HttpServletResponse response, HttpStatus status, String detail) throws IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/problem+json");
+        objectMapper.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(status, detail));
     }
 
     // Match the decoded path Spring MVC routes on, so encoded variants of a route can't skip the limit.

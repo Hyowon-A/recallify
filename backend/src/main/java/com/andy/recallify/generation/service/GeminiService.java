@@ -115,8 +115,8 @@ public class GeminiService {
 
         LinkedHashMap<String, Map<String, Object>> unique = new LinkedHashMap<>();
         List<LexicalSignature> lexicalSignatures = new ArrayList<>();
-        ExecutorService executor = Executors.newFixedThreadPool(parallelBatches ? batchCount : 1);
-        try {
+        // Wait for sibling batches even on failure before releasing the request's slot.
+        try (ExecutorService executor = Executors.newFixedThreadPool(parallelBatches ? batchCount : 1)) {
             List<CompletableFuture<List<Map<String, Object>>>> futures = new ArrayList<>();
             int remaining = targetCount;
             for (int i = 0; i < batchCount && remaining > 0; i++) {
@@ -149,8 +149,6 @@ public class GeminiService {
                 throw ex;
             }
             throw e;
-        } finally {
-            executor.shutdown();
         }
 
         long batchesWallMs = msSince(batchesStartNs);

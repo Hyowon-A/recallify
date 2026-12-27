@@ -5,6 +5,7 @@ import { API_BASE_URL } from "../config";
 import { responseError } from "../error";
 
 const MAX_COUNT = 20;
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const duplicateSetTitleMessage = "You already have a set with this title.";
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600";
@@ -22,6 +23,10 @@ const STAGES = [
 type Level = "easy" | "normal" | "hard";
 const LEVEL_LABEL: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 const GENERATION_ERROR = {
+  busy: "The server is busy. Please try again shortly.",
+  alreadyRunning: "You already have a set being generated. Wait for it to finish, then try again.",
+  tooManyAttempts: "Too many attempts. Please wait a minute and try again.",
+  tooLarge: "Choose a PDF up to 5 MB.",
   failed: "Couldn't generate your set. Please try again.",
   duplicateTitle: "You already have a set with this title.",
   monthlyLimit: "You've used all your generations for this month.",
@@ -51,11 +56,12 @@ export default function CreateModal({
 
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState(0);
-  const [fieldError, setFieldError] = useState<"title" | "file" | "fileType" | null>(null);
+  const [fieldError, setFieldError] = useState<"title" | "file" | "fileType" | "tooLarge" | null>(null);
   const fileError =
+    fieldError === "tooLarge" ? GENERATION_ERROR.tooLarge :
     fieldError === "file" ? "Please upload a file." : fieldError === "fileType" ? "Only PDF files can be used." : null;
   const [generationError, setGenerationError] = useState<
-    "duplicateTitle" | "failed" | "monthlyLimit" | null
+    keyof typeof GENERATION_ERROR | null
   >(null);
   const [requestsRemaining, setRequestsRemaining] = useState<number | null>(null);
   const [quotaChecked, setQuotaChecked] = useState(false);
@@ -97,6 +103,10 @@ export default function CreateModal({
       setFieldError("fileType");
       return;
     }
+    if (f.size > MAX_PDF_BYTES) {
+      setFieldError("tooLarge");
+      return;
+    }
     setFile(f);
     setFieldError(null);
   }
@@ -117,6 +127,7 @@ export default function CreateModal({
 
     let setId: string | number | undefined;
     let generationSucceeded = false;
+    let failure: keyof typeof GENERATION_ERROR | undefined;
     try {
       const createRes = await fetchWithAuth(`${API_BASE_URL}/set/create`, {
         method: "POST",
@@ -151,6 +162,11 @@ export default function CreateModal({
       });
 
       if (!genRes.ok) {
+        if (genRes.status === 409) failure = "alreadyRunning";
+        if (genRes.status === 413) failure = "tooLarge";
+        // The monthly quota is also a 429, but has no Retry-After.
+        if (genRes.status === 429 && genRes.headers.has("Retry-After")) failure = "tooManyAttempts";
+        if (genRes.status === 503 && genRes.headers.has("Retry-After")) failure = "busy";
         throw new Error(
           (await responseError(genRes)) || `Generation failed (${genRes.status})`,
         );
@@ -178,9 +194,9 @@ export default function CreateModal({
         }
       }
       const message = error instanceof Error ? error.message : "";
-      setGenerationError(message.includes("Monthly generation limit")
+      setGenerationError(failure ?? (message.includes("Monthly generation limit")
         ? "monthlyLimit"
-        : message.includes(duplicateSetTitleMessage) ? "duplicateTitle" : "failed");
+        : message.includes(duplicateSetTitleMessage) ? "duplicateTitle" : "failed"));
       await refreshRequestsRemaining();
     } finally {
       setLoading(false);
@@ -400,7 +416,7 @@ export default function CreateModal({
                         : "border-ink-300 bg-paper"
                   }`}
                 >
-                  <p className="text-sm font-semibold text-ink-900">Drag & drop a PDF</p>
+                  <p className="text-sm font-semibold text-ink-900">Drag & drop a PDF (max 5 MB)</p>
                   <label
                     htmlFor="deck-file"
                     className="btn-ghost !py-2 bg-paper ring-1 ring-ink-200 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-600"
