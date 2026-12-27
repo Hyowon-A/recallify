@@ -42,6 +42,8 @@ Built-in limits: 20 MB uploads, text from the first 50 PDF pages, 60 generations
 
 Base package `com.andy.recallify`, split into four contexts:
 
+<img src="../docs/images/backend-modular-monolith.drawio.svg" alt="Dependencies between the four backend contexts: Content calls Generation through GenerationApi and Study through StudyProgressApi and ScoreApi. Generation calls Identity through IdentityUserLookup." width="700">
+
 | Context | Owns |
 | --- | --- |
 | `identity` | users, login, tokens, password reset, Google sign-in |
